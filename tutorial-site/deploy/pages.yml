@@ -1,0 +1,64 @@
+# GitHub Actions: build the SimpleEngine tutorial site and publish it with GitHub Pages.
+#
+# This template assumes:
+#   - the repository has tutorial-site/ at its root
+#   - Pages source is set to "GitHub Actions" in Settings -> Pages
+#
+# If tutorial-site is nested (for example attachments/simple_engine/tutorial-site),
+# change the path filters, the build commands and upload-pages-artifact path below.
+# See tutorial-site/DEPLOY.md for the exact snippet.
+
+name: Deploy tutorial to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tutorial-site/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build and check
+        run: |
+          node tutorial-site/build.mjs
+          node tutorial-site/check.mjs
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: tutorial-site/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

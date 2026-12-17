@@ -1,0 +1,15 @@
+{
+  "name": "simpleengine-tutorial-site",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "SimpleEngine 工程教程 — supplement to the official SIGGRAPH 2026 Vulkan tutorial",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node dev.mjs",
+    "serve": "node server.mjs",
+    "check": "node build.mjs && node check.mjs",
+    "verify": "node verify.mjs",
+    "sources": "node sources.mjs"
+  }
+}
