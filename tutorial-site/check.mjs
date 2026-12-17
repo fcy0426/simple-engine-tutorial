@@ -14,6 +14,9 @@ const CONTENT = path.join(ROOT, 'content');
 const SITE = path.join(ROOT, 'site');
 const errors = [];
 const notes = [];
+const ENGINE_ROOT = path.resolve(ROOT, '..');
+const hasEngineTree = await fs.access(path.join(ENGINE_ROOT, 'src')).then(() => true).catch(() => false);
+let skippedSourceChecks = 0;
 
 function parseFrontmatter(raw) {
   const text = raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
@@ -51,8 +54,14 @@ for (const file of files) {
   if (orders.has(String(fm.order))) errors.push('重复 order: ' + fm.order + ' (' + orders.get(String(fm.order)) + ', ' + file + ')');
   orders.set(String(fm.order), file);
   for (const src of fm.sources || []) {
-    try { await fs.access(path.join(ROOT, '..', src)); }
-    catch { errors.push(file + ': sources 引用的文件不存在 -> ' + src); }
+    try { await fs.access(path.join(ENGINE_ROOT, src)); }
+    catch {
+      // Inside the engine repository (../src exists) a missing source is an error.
+      // In a standalone docs repository (e.g. GitHub Pages CI) the engine tree is absent,
+      // so these paths are labels for readers rather than files this repo can verify.
+      if (hasEngineTree) errors.push(file + ': sources 引用的文件不存在 -> ' + src);
+      else skippedSourceChecks++;
+    }
   }
   pages.push({ file, slug, title: fm.title, home: fm.home === 'true', sources: fm.sources || [] });
 }
@@ -95,6 +104,7 @@ for (const f of siteFiles) {
 }
 
 console.log('章节: ' + pages.length + ' | 页面: ' + siteFiles.length + ' | 站内链接: ' + checkedLinks + ' | 源码坐标: ' + pages.reduce((n, p) => n + p.sources.length, 0));
+if (!hasEngineTree) console.log('未检测到引擎源码树（standalone docs 仓库）：跳过 ' + skippedSourceChecks + ' 条源码坐标的文件存在性检查；' + '链接、锚点与 Frontmatter 仍然检查。');
 if (errors.length) {
   console.error('\n发现 ' + errors.length + ' 个问题:');
   for (const e of errors) console.error('  - ' + e);
