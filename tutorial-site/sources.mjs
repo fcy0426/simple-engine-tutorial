@@ -2,10 +2,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Which tutorial chapters should I update when this engine file changes?
+// Which tutorial pages should I update when this engine file changes?
 //   node tutorial-site/sources.mjs src/render/renderer_rendering.cpp shaders/sw_modules/ssao/ssao.slang
-// Lists chapters that declare the file in frontmatter "sources" and, separately,
-// chapters that merely mention it in prose/code. Exact paths; no dependencies.
+// Lists pages that declare the file in frontmatter "sources" and, separately,
+// pages that merely mention it in prose/code. Exact paths; no dependencies.
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const CONTENT = path.join(ROOT, 'content');
@@ -17,33 +17,69 @@ if (!args.length) {
   process.exit(0);
 }
 
-const files = (await fs.readdir(CONTENT)).filter((f) => f.endsWith('.md')).sort();
-const chapters = [];
-for (const file of files) {
-  const text = await fs.readFile(path.join(CONTENT, file), 'utf8');
-  const titleMatch = text.match(/^title:\s*(.+)$/m);
-  const orderMatch = text.match(/^order:\s*(.+)$/m);
-  const block = text.match(/^sources:\n((?:\s+-\s+.+\n?)+)/m);
-  const rawSources = block ? block[1].split('\n').filter(Boolean).map((l) => l.replace(/^\s+-\s+/, '').trim()) : [];
-  const sources = rawSources.map((raw) => {
-    const m = /^(.*?):(\d[\d,\s-]*)$/.exec(raw);
-    return m ? { path: m[1], lines: m[2] } : { path: raw, lines: '' };
-  });
-  chapters.push({
-    file, title: titleMatch ? titleMatch[1].trim() : file, order: orderMatch ? Number(orderMatch[1]) : 999,
-    sources, text,
-  });
+async function collect(dir, prefix = '') {
+  const out = [];
+  for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('_')) continue;
+    const rel = prefix ? prefix + '/' + entry.name : entry.name;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...(await collect(full, rel)));
+    else if (entry.isFile() && entry.name.endsWith('.md')) out.push({ file: rel, full });
+  }
+  return out;
 }
-chapters.sort((a, b) => a.order - b.order);
+
+function parse(raw) {
+  const text = raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  let fm = '';
+  let body = text;
+  if (text.startsWith('---\n')) {
+    const end = text.indexOf('\n---', 4);
+    if (end >= 0) { fm = text.slice(4, end); body = text.slice(end + 4).replace(/^\n/, ''); }
+  }
+  const title = /^title:\s*(.+)$/m.exec(fm)?.[1]?.trim() || '';
+  const chapter = /^chapter:\s*(.+)$/m.exec(fm)?.[1]?.trim() || '';
+  const orderText = /^order:\s*(.+)$/m.exec(fm)?.[1]?.trim() || '';
+  const order = Number(orderText || 999);
+  const block = /^sources:\n((?:\s+-\s+.+\n?)+)/m.exec(fm);
+  const rawSources = block ? block[1].split('\n').filter(Boolean).map((l) => l.replace(/^\s+-\s+/, '').trim()) : [];
+  const sources = rawSources.map((rawSpec) => {
+    const m = /^(.*?):(\d[\d,\s-]*)$/.exec(rawSpec);
+    return m ? { path: m[1], lines: m[2] } : { path: rawSpec, lines: '' };
+  });
+  return { title, chapter, order, sources, body };
+}
+
+const files = await collect(CONTENT);
+const pages = [];
+for (const item of files) {
+  const raw = await fs.readFile(item.full, 'utf8');
+  pages.push({ ...item, ...parse(raw), text: raw });
+}
+const chapterPages = pages.filter((p) => !p.chapter);
+const chapterBySlug = new Map(chapterPages.map((p) => {
+  const slug = (/^slug:\s*(.+)$/m.exec(p.text)?.[1] || '').trim();
+  return [slug, p];
+}));
+for (const p of pages) {
+  p.chapterTitle = p.chapter ? (chapterBySlug.get(p.chapter)?.title || p.chapter) : '';
+  p.chapterOrder = p.chapter ? (chapterBySlug.get(p.chapter)?.order ?? 999) : p.order;
+  p.sort = p.chapter ? p.chapterOrder * 1000 + p.order : p.order * 1000;
+}
+pages.sort((a, b) => a.sort - b.sort || a.file.localeCompare(b.file));
 
 for (const changed of args) {
-  const direct = chapters.filter((c) => c.sources.some((s) => s.path === changed));
-  const prose = chapters.filter((c) => !c.sources.includes(changed) && c.text.includes(changed));
+  const direct = pages.filter((p) => p.sources.some((s) => s.path === changed));
+  const prose = pages.filter((p) => !direct.includes(p) && p.body.includes(changed));
   console.log('\n' + changed);
-  if (!direct.length && !prose.length) { console.log('  （没有任何章节引用这个路径）'); continue; }
-  for (const c of direct) {
-    const lines = c.sources.filter((s) => s.path === changed).map((s) => s.lines).filter(Boolean).join(' / ');
-    console.log('  [源码坐标] ' + c.title + (lines ? '  [' + lines + ']' : '') + '  -> content/' + c.file);
+  if (!direct.length && !prose.length) { console.log('  （没有任何教程页面引用这个路径）'); continue; }
+  for (const p of direct) {
+    const lines = p.sources.filter((s) => s.path === changed).map((s) => s.lines).filter(Boolean).join(' / ');
+    const label = p.chapter ? p.chapterTitle + ' / ' + p.title : p.title;
+    console.log('  [源码坐标] ' + label + (lines ? '  [' + lines + ']' : '') + '  -> content/' + p.file);
   }
-  for (const c of prose) console.log('  [正文提及] ' + c.title + '  -> content/' + c.file);
+  for (const p of prose) {
+    const label = p.chapter ? p.chapterTitle + ' / ' + p.title : p.title;
+    console.log('  [正文提及] ' + label + '  -> content/' + p.file);
+  }
 }

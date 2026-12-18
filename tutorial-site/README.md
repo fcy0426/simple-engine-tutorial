@@ -34,14 +34,16 @@ node tutorial-site/server.mjs
 
 | 你想做的事 | 改哪里 | 怎么完成 |
 |---|---|---|
-| 修正一句话、一个参数、一个代码片段 | `content/<章节>.md` | 保存（dev 模式自动重建刷新）；非 dev 模式跑 `node tutorial-site/build.mjs` |
-| 修正“本章源码坐标”/依据的文件 | 该章节 Frontmatter 的 `sources` | 这是纯数据，生成器自动生成末尾源码列表 |
-| 新增一篇功能章节 | 复制 `CHAPTER_TEMPLATE.md` 到 `content/`，填好 Frontmatter | 导航、首页卡片、TOC、上一篇/下一篇、搜索索引自动更新，无需改生成器 |
-| 新增一篇的 frontmatter 不会写 | 打开 `CHAPTER_TEMPLATE.md` / `build.mjs` 注释 | `slug` 必须唯一，`order` 必须唯一，`part` 可复用或新建分组 |
-| 引擎源码改动了，想找哪些章节要跟着改 | 不改文档，先跑：`node tutorial-site/sources.mjs <路径> [更多路径]` | 输出“源码坐标引用”和“正文提及”的章节清单 |
+| 修正章导览页 | `content/<章节>.md` | 保存（dev 模式自动重建刷新）；非 dev 模式跑 `node tutorial-site/build.mjs` |
+| 修正某一小节页面 | `content/<章节>/<序号-slug>.md` | 同上；每个小节是一个独立页面 |
+| 修正某页的源码坐标/依据文件 | 该页 Frontmatter 的 `sources` | 这是纯数据，生成器自动生成该页末尾源码列表 |
+| 新增一章的导览页 | 复制 `CHAPTER_TEMPLATE.md` 的章导览部分到 `content/`，填好 Frontmatter | 导航、首页卡片、上一篇/下一篇、搜索索引自动更新，无需改生成器 |
+| 新增一个小节页面 | 复制 `CHAPTER_TEMPLATE.md` 的小节部分到 `content/<章节>/NN-<slug>.md` | 侧栏、本章小节索引、上一篇/下一篇、搜索索引自动更新 |
+| 新增小节的 frontmatter 不会写 | 打开 `CHAPTER_TEMPLATE.md` / `build.mjs` 注释 | 章节 `slug` 与 `order` 全局唯一；小节 `slug` 与 `order` 在所属章内唯一；小节必须写 `chapter: <章slug>` |
+| 引擎源码改动了，想找哪些页面要跟着改 | 不改文档，先跑：`node tutorial-site/sources.mjs <路径> [更多路径]` | 输出“源码坐标引用”和“正文提及”的页面清单 |
 | 改站点样式/主题 | `assets/style.css` | 保存即可（dev 模式自动刷新） |
 | 改互动实验或加新实验 | `assets/labs.js` + 章节里的 `<!-- raw -->` 块 | 具体示例搜 `data-lab="ssao"` 或 `data-lab="ggx"` |
-| 发布前快速自检（无需 Chrome） | 不改内容 | `node tutorial-site/build.mjs; node tutorial-site/check.mjs` |
+| 发布前快速自检（无需 Chrome） | 不改内容 | `node tutorial-site/build.mjs; node tutorial-site/check.mjs`（含代码块内容与源码行号的一致性校验） |
 | 要做完整浏览器冒烟检查 | 不改内容 | `node tutorial-site/verify.mjs`（需本机 Chrome，可改脚本顶部路径） |
 
 ### 最常见的两个操作
@@ -61,7 +63,7 @@ node tutorial-site/server.mjs
    ```powershell
    Copy-Item tutorial-site\CHAPTER_TEMPLATE.md tutorial-site\content\my-feature.md
    # 编辑新文件：改 title、slug（唯一短名）、order（唯一序号）、part、summary、sources 和正文
-   # slug 决定 URL（my-feature.html）；不要把已发布章节的 slug 改名，否则旧链接会断
+   # 章导览页 URL 为 my-feature.html；不要把已发布章节的 slug 改名，否则旧链接会断
    ```
 
 4. 自动跑一次：
@@ -75,14 +77,14 @@ node tutorial-site/server.mjs
 
    如果习惯用 npm 脚本，也可以先 `cd tutorial-site`，再运行 `npm run build` / `npm run check` / `npm run dev`。
 
-> [!TIP] 关于“18 篇”
-> 侧栏的章节计数与首页章节卡片由数据自动生成；但正文里手写的“第 18 篇”、首页顶部的特性统计等不依赖篇数的文案仍由你维护。新增章节后用 `node tutorial-site/check.mjs` 不会发现这种语义问题——需要你自己搜索 `第 18 篇`、`18 篇` 之类的字样。
+> [!TIP] 关于“18 章 / 149 小节”
+> 侧栏的章节/小节计数、首页章节卡片与章导览页的小节索引由数据自动生成；但正文里手写的章节号、页数、首页顶部的特性统计等仍由你维护。新增章节或小节后用 `node tutorial-site/check.mjs` 不会发现这种语义问题——需要你自己搜索 `18 章`、`149`、`167` 之类的字样。
 
 ## 目录结构
 
 ```text
 tutorial-site/
-  content/               18 篇 Markdown 源文件（唯一的内容来源）
+  content/               18 个章导览页 + 149 个小节页面（唯一的内容来源）
   assets/
     style.css            全站样式（暗色 / 亮色主题、响应式）
     site.js              主题、搜索、目录滚动高亮、复制代码、移动端侧栏
@@ -106,7 +108,7 @@ tutorial-site/
 
 ## 编辑内容（原理）
 
-1. 修改 `content/*.md`，这是唯一需要手写的地方。
+1. 修改 `content/` 下的 Markdown，这是唯一需要手写的地方。
 2. 运行：
 
    ```powershell
@@ -117,32 +119,50 @@ tutorial-site/
 
 ### Frontmatter
 
+章导览页（`content/materials.md`）：
+
 ```yaml
 ---
-title: 章节标题
-slug: materials           # 输出文件 materials.html；首页使用 index.html
-order: 5                  # 侧栏、上下篇顺序
-part: 渲染                # 导航分组
-summary: 一句话摘要，用于首页卡片、搜索结果与 meta description
+title: 材质系统：从 glTF 到像素
+slug: materials           # 章导览页 URL：materials.html；首页使用 index.html
+order: 5                  # 全局章顺序（唯一）
+part: 渲染                # 左侧导航分组
+summary: 一两句话说明本章解决什么问题，用于首页卡片、搜索结果与 meta description
 level: 进阶
 tags: [PBR, glTF, 材质]
-home: true                # 仅项目导览可用
-sources:                  # 章节末尾的“本章源码坐标”：路径:行号区间（必须带）
+home: true                # 仅项目导览章可用
+sources:                  # 本章源码坐标：路径:行号区间（必须带）
   - shaders/geometry/pbr.slang:301-338
   - src/render/renderer_rendering.cpp:1214-1506, 1689-1820
 ---
 ```
 
+小节页面（`content/materials/05-shader-侧数值如何变成颜色.md`）：
+
+```yaml
+---
+title: Shader 侧：数值如何变成颜色
+slug: shader-侧数值如何变成颜色     # 章内唯一；小节 URL 为 materials-shader-侧数值如何变成颜色.html
+chapter: materials                 # 所属章导览页的 slug
+order: 5                           # 章内阅读顺序
+summary: 一两句话说明本页解决什么问题，用于本章小节索引与搜索
+sources:                           # 本页源码坐标（可为空）
+  - shaders/geometry/pbr.slang:266-338, 405-415
+---
+```
+
+章导览页的 `order` 全局唯一；小节页面的 `order` 只需在所属章内唯一。小节页面在左侧导航和“本章小节”索引中的编号由 `章order.小节order` 自动生成。
+
 ### 源码坐标与行号
 
 - `sources` 的每一项使用 `仓库相对路径:起-止`；多个不相邻区间用逗号分隔，例如 `src/render/renderer_rendering.cpp:1214-1506, 1689-1820`。
-- 行号对应当前工作区的源码快照；`check.mjs` 会检查每项都带行号、区间不越界。
+- 行号对应当前工作区的源码快照；`check.mjs` 会检查每项都带行号、区间不越界。标题带行号的代码块还会被核对正文：未标“节选/示意”的块要求与那些源行一致，标“节选”的块允许删行但顺序不能乱。
 - 章节正文引用的源码片段如果做了节选或简化，应明确标注（如“节选”/“示意”）；不要把未实现/未接线的功能写成实际代码，改用 `> [!OPTIONAL]` 说明它是可选扩展。
 - 新增源文件引用时，先确保文件确实存在，再填入相关行号。
 
 ### 支持的 Markdown 约定
 
-- 标题 `## / ###` 自动生成锚点和右侧 TOC；左侧导航会读取每章的 `##` 标题，生成可折叠的二级“小节”（带 `05.1` 这样的子编号），无需手写导航；
+- 标题 `## / ###` 只在**当前页面内**生成锚点和右侧 TOC；左侧导航由“章导览页 + 小节页面文件”自动生成，不再从 `##` 抽取可展开小节；
 - 行内代码直接使用 Markdown 反引号即可；
 - 代码块使用三个反引号，`` ```cpp title="optional" `` 中的 title 会显示为代码块标题；
 - 提示框：
@@ -163,31 +183,35 @@ sources:                  # 章节末尾的“本章源码坐标”：路径:行
   <!-- /raw -->
   ```
 
-- 首页的章节卡片由生成器注入：在导览页放 `<!-- chapter-cards -->` 并使用 `raw` 包裹；
-- 站内链接直接写 `.md`（例如 `[材质](materials.md)`），构建时会重写成正确 URL；指向项目导览的链接会映射到 `index.html`；
+- 章导览页的“本章小节”索引由生成器自动生成并追加；也可以在 `<!-- raw -->` 块里放 `<!-- chapter-sections -->` 指定插入位置。
+- 首页的章节卡片由生成器注入：在 `<!-- raw -->` 块里放 `<!-- chapter-cards -->`（原来的 `raw` 标记不会自动保护其中的注释，必须写在 raw 块内）；
+- 站内链接可以直接写 `.md` 源文件路径（例如 `[材质](materials.md)`；小节页按 `content/` 根路径写，如 `[Shader 层](materials/05-shader-侧数值如何变成颜色.md)`），构建时会映射到正确 URL；指向项目导览的链接会映射到 `index.html`；
 - 源码路径请用行内代码（生成器会给 `src/`、`shaders/` 等路径加样式），最佳实践是只引用**确实存在**的文件；
 - 着色器代码块使用 `slang` 语言标记（`cpp` 用于 C++），不要让 Slang 片段继续标成 `cpp`；
 - 代码块标题可带来源和行号：`` ```slang title="shaders/geometry/pbr.slang（第 301–338 行）" ``，方便读者直接核对。
 
 ## 构建产物与搜索
 
-- `site/index.html` 及 17 篇章节 HTML；`##` 小节会生成左侧可折叠子导航与右侧目录；
-- `site/assets/search-index.js`：全部章节标题、摘要、正文与 H2/H3 的纯文本索引，浏览器端直接加载，无需服务端；
+- 当前共 **167 个教程页面**：`site/index.html`、其余 17 个章导览页，以及 149 个小节页面；章导览页可展开本章小节，侧栏直接链接到每个小节页面；
+- 章导览页的路径为 `<章slug>.html`，小节页面的路径为 `<章slug>-<小节slug>.html`；旧版本留下的 `materials.html#从-cpu-到-gpu128-字节的艺术` 这类锚点，在章导览页会自动重定向到对应小节页；
+- `site/assets/search-index.js`：全部页面的标题、摘要、正文与 H2/H3 纯文本索引；搜索框默认列出章，输入关键词可命中任意小节页面；
 - 当前首页的章节卡片、TOC、上下篇导航、阅读进度、搜索、主题切换、复制代码按钮、移动端侧栏都在生成时/客户端完成。
 
 ## 章节结构与维护
 
-- 左侧导航的一级条目是「篇」（每篇一个 Markdown），展开后是篇内 `##` 小节；小节都有稳定锚点（例如 `materials.html#从-cpu-到-gpu128-字节的艺术`），因此可以单独引用、单独调整而不影响其他小节。
-- 每篇末尾的源码坐标现在都带 `路径:起-止` 行号；引擎源码更新后，用 `check.mjs` 校验区间是否越界。
+- 每个章导览页是一个页面，章内每个小节也是独立页面；侧栏展开某章即可直接进入该小节，页内底部有上一篇/下一篇。
+- 小节页面由原章节导览页中的二级小节拆分而来；小节内部的 `###/####` 标题在拆分时上移一级，成为页面的 `##/###` 并出现在右侧 TOC。
+- 章导览页汇总本章：标题、摘要、导语、“本章小节”索引、本章源码坐标。小节页包含面包屑、章/节编号、正文、本页源码坐标和上下篇。
+- 章导览页上旧版本的小节锚点（`materials.html#slug`）会自动重定向到新小节页；已公开的小节页 slug 不要改名，否则旧链接会断。
 - 某个功能未实现或未接线时，正文用 `> [!OPTIONAL]` 标出，并在相关章节写清“有什么、缺什么、怎样才能接上”。
-- 如果某个小节的内容长到值得独立成页，再把它拆成一个新的章节文件即可；当前先保持“篇 + 可折叠小节”的结构，避免 URL 大面积变化。
+- 如果要新增一个教学单元，请新建一个小节页面文件，而不是把内容塞回章导览页。只有章导览、章节分组或跨章引言才放在章导览页。
 
 ## 视觉与交互实验
 
 - `assets/labs.js` 提供三个实验：
   - **GGX**（材质页）：滑杆改变 roughness，实时绘制 GGX NDF 的归一化波瓣、峰值与半高全宽；
   - **SSAO**（SSAO 页）：简化场景的屏幕空间深度重建 + 4×4 旋转 + 20 样本半球 + bias/range check + 5×5 高斯模糊；
-  - **输入路由**（UI 输入页）：按 Engine 的门控顺序推演一次事件最终归谁。
+  - **输入路由**（UI 输入页）：按事件优先级推演一次输入最终归谁；页面会补充鼠标、键盘、滚轮三个 handler 的实际差别。
 - 实验是**概念演示**，不是引擎截图，也不应替代对真实实现的阅读。页面上均有标注。
 
 ## 自动验证（可选）
@@ -201,7 +225,7 @@ node tutorial-site/verify.mjs
 
 它会：
 
-- 用无头 Chrome 打开首页、全部章节页与三个实验；
+- 用无头 Chrome 打开首页、全部 167 个教程页面与三个实验（实验在小节页上，例如 SSAO 实验室在 `ssao-动手做调参观察清单.html`）；
 - 检查页面标题/H1/无横向溢出/搜索可用/移动端侧栏/亮暗主题；
 - 将截图写到 `_shots/verify-*.png`；
 - 收集 JS 异常与 console error；结束时杀掉浏览器进程。
@@ -211,7 +235,7 @@ node tutorial-site/verify.mjs
 ## 内容原则与准确性
 
 - 描述以**仓库源码**为准；旧的 README、设计文档与本教程有冲突时，以代码为准，并在章节中写明差异（例如 VMA 并未使用、TAA resolve 代码保留但当前 UBO 关闭、OMM 模块当前未实例化、RenderGraph 与一组 `sw_*` pass 未驱动主帧等）。
-- 每篇末尾列出了“本章源码坐标”（Frontmatter `sources`）。
+- 章导览页列出“本章源码坐标”（Frontmatter `sources`）；小节页列出本页相关的“本页源码坐标”（拆分时从章级列表筛选，之后人工维护）；两者都必须是真实存在的文件与行号区间。
 - 站内不会伪造引擎截图；视觉图都是 SVG/CSS/Canvas 概念示意。
 - 更新引擎实现时，请同步修改对应章节，尤其是“已实现/未接线”的描述。
 

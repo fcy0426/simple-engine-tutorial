@@ -168,10 +168,10 @@
       });
     }
     var headingLine = headingHits.length
-      ? '<div class="search-heading-hit">相关小节：' + headingHits.map(escapeHtml).join(' · ') + '</div>'
+      ? '<div class="search-heading-hit">相关标题：' + headingHits.map(escapeHtml).join(' · ') + '</div>'
       : '';
     return '<a class="search-result" href="' + entry.url + '" data-result>' +
-      '<div class="search-result-top"><span class="search-part">' + escapeHtml(entry.part) + ' · ' + String(entry.order).padStart(2, '0') + '</span>' +
+      '<div class="search-result-top"><span class="search-part">' + escapeHtml(entry.part) + ' · ' + escapeHtml(entry.label || String(entry.order).padStart(2, '0')) + '</span>' +
       '<span class="search-title">' + markText(entry.title, tokens) + '</span></div>' +
       '<p class="search-snippet">' + (isQuick ? escapeHtml(entry.summary || '') : findSnippet(entry, tokens)) + '</p>' +
       headingLine + '</a>';
@@ -179,9 +179,12 @@
   function render() {
     var tokens = tokenize(input.value);
     if (!tokens.length) {
-      currentResults = index.slice();
+      currentResults = index.filter(function (entry) { return entry.kind === 'chapter'; });
+      if (!currentResults.length) currentResults = index.slice();
       resultsBox.innerHTML = currentResults.map(function (entry) { return resultMarkup(entry, [], true); }).join('');
-      meta.textContent = '共 ' + index.length + ' 个章节 · 直接输入关键词可定位到小节';
+      var chapterCount = index.filter(function (entry) { return entry.kind === 'chapter'; }).length;
+      var sectionCount = index.filter(function (entry) { return entry.kind === 'section'; }).length;
+      meta.textContent = '共 ' + chapterCount + ' 章 · ' + sectionCount + ' 个小节页面 · 输入关键词可定位';
       activeResult = -1;
       return;
     }
@@ -205,13 +208,13 @@
       if (tokens.every(function (t) { return title.indexOf(t) >= 0; })) score += 20;
       scored.push({ entry: entry, score: score });
     });
-    scored.sort(function (a, b) { return b.score - a.score || a.entry.order - b.entry.order; });
+    scored.sort(function (a, b) { return b.score - a.score || (a.entry.sort || 0) - (b.entry.sort || 0); });
     currentResults = scored.map(function (s) { return s.entry; });
     resultsBox.innerHTML = currentResults.length
       ? currentResults.map(function (entry) { return resultMarkup(entry, tokens, false); }).join('')
-      : '<div class="search-empty">没有找到同时包含这些关键词的章节。<br>试试更短的关键词，例如 “SSAO”“材质”“Gizmo”。</div>';
+      : '<div class="search-empty">没有找到同时包含这些关键词的页面。<br>试试更短的关键词，例如 “SSAO”“材质”“Gizmo”。</div>';
     meta.textContent = currentResults.length
-      ? '找到 ' + currentResults.length + ' 篇相关章节'
+      ? '找到 ' + currentResults.length + ' 个相关页面'
       : '没有匹配结果';
     activeResult = currentResults.length ? 0 : -1;
     highlightActive();

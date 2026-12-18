@@ -68,37 +68,84 @@ function readingMinutes(markdown) {
   return Math.max(1, Math.round(minutes));
 }
 
+async function collectMarkdownFiles(dir, prefix = '') {
+  const out = [];
+  for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('_')) continue;
+    const rel = prefix ? prefix + '/' + entry.name : entry.name;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...(await collectMarkdownFiles(full, rel)));
+    else if (entry.isFile() && entry.name.endsWith('.md')) out.push({ file: rel, full });
+  }
+  return out;
+}
+
 async function loadPages() {
-  const files = (await fs.readdir(CONTENT_DIR)).filter((f) => f.endsWith('.md')).sort();
-  const pages = [];
+  const files = await collectMarkdownFiles(CONTENT_DIR);
+  const all = [];
   for (const file of files) {
-    const raw = await fs.readFile(path.join(CONTENT_DIR, file), 'utf8');
+    const raw = await fs.readFile(file.full, 'utf8');
     const { data, body } = parseFrontmatter(raw);
-    const slug = data.slug || file.replace(/\.md$/, '');
-    pages.push({
-      file,
+    const slug = String(data.slug || path.basename(file.file).replace(/\.md$/, ''));
+    all.push({
+      file: file.file,
       slug,
       title: data.title || slug,
       order: Number(data.order ?? 999),
-      part: data.part || '正文',
+      part: data.part || '',
       summary: data.summary || '',
       level: data.level || '',
       tags: Array.isArray(data.tags) ? data.tags : [],
       sources: Array.isArray(data.sources) ? data.sources : [],
       home: data.home === true,
+      chapterSlug: data.chapter ? String(data.chapter) : null,
       body,
       minutes: readingMinutes(body),
     });
   }
-  pages.sort((a, b) => a.order - b.order);
-  const first = pages.find((p) => p.home) || pages[0];
-  for (const p of pages) {
-    if (p === first) {
-      p.isFirst = true;
-      p.url = 'index.html';
-    } else {
-      p.url = p.slug + '.html';
+  const chapters = all.filter((p) => !p.chapterSlug);
+  const sections = all.filter((p) => p.chapterSlug);
+  chapters.sort((a, b) => a.order - b.order);
+  const homeChapter = chapters.find((p) => p.home) || chapters[0];
+  if (homeChapter) {
+    chapters.splice(chapters.indexOf(homeChapter), 1);
+    chapters.unshift(homeChapter);
+  }
+  for (const chapter of chapters) {
+    chapter.kind = 'chapter';
+    chapter.part = chapter.part || '正文';
+    chapter.url = chapter === homeChapter ? 'index.html' : chapter.slug + '.html';
+    chapter.isFirst = chapter === homeChapter;
+    chapter.sections = [];
+  }
+  for (const section of sections) {
+    section.kind = 'section';
+    const chapter = chapters.find((c) => c.slug === section.chapterSlug);
+    if (!chapter) throw new Error('小节 ' + section.file + ' 的 chapter 找不到：' + section.chapterSlug);
+    chapter.sections.push(section);
+  }
+  for (const chapter of chapters) {
+    chapter.sections.sort((a, b) => a.order - b.order);
+    for (const section of chapter.sections) {
+      section.chapter = chapter;
+      section.part = chapter.part;
+      section.chapterOrder = chapter.order;
+      section.chapterTitle = chapter.title;
+      section.url = chapter.slug + '-' + section.slug + '.html';
+      section.label = String(chapter.order).padStart(2, '0') + '.' + section.order;
+      section.minutes = readingMinutes(section.body);
     }
+  }
+  const pages = [];
+  const seenUrls = new Map();
+  for (const chapter of chapters) {
+    pages.push(chapter);
+    for (const section of chapter.sections) pages.push(section);
+  }
+  for (const p of pages) {
+    if (!p.url) throw new Error('页面没有 URL：' + p.file);
+    if (seenUrls.has(p.url)) throw new Error('页面 URL 冲突：' + p.url + ' (' + seenUrls.get(p.url) + ', ' + p.file + ')');
+    seenUrls.set(p.url, p.file);
   }
   return pages;
 }
@@ -132,33 +179,52 @@ function brandMark() {
   </svg>`;
 }
 
-function sidebarHtml(pages, current) {
+function sidebarHtml(chapters, current) {
   const parts = [];
-  for (const page of pages) {
-    let part = parts.find((p) => p.name === page.part);
-    if (!part) {
-      part = { name: page.part, pages: [] };
-      parts.push(part);
-    }
-    part.pages.push(page);
+  for (const chapter of chapters) {
+    let part = parts.find((p) => p.name === chapter.part);
+    if (!part) { part = { name: chapter.part, chapters: [] }; parts.push(part); }
+    part.chapters.push(chapter);
   }
   return parts.map((part) => {
-    const items = part.pages.map((page) => {
-      const isActive = page === current;
-      const active = isActive ? ' class="active" aria-current="page"' : '';
-      const num = String(page.order).padStart(2, '0');
-      const sections = !page.isFirst ? (page.headings || []).filter((h) => h.level === 2) : [];
+    const items = part.chapters.map((chapter) => {
+      const onChapter = current === chapter;
+      const onBranch = onChapter || (current.chapter === chapter);
+      const active = onChapter ? ' class="active" aria-current="page"' : '';
+      const num = String(chapter.order).padStart(2, '0');
+      const sections = chapter.sections || [];
       let subnav = '';
       if (sections.length) {
-        const subitems = sections.map((h, index) => {
-          return '<li><a href="' + page.url + '#' + h.id + '"><span class="nav-sub-num">' + num + '.' + (index + 1) + '</span><span>' + escapeHtml(h.plain) + '</span></a></li>';
+        const subitems = sections.map((section) => {
+          const subActive = current === section ? ' class="active" aria-current="page"' : '';
+          return '<li><a href="' + section.url + '"' + subActive + '><span class="nav-sub-num">' + section.label + '</span><span>' + escapeHtml(section.title) + '</span></a></li>';
         }).join('');
-        subnav = '<details class="nav-sub"' + (isActive ? ' open' : '') + '><summary><span class="nav-sub-toggle">小节</span><span class="nav-sub-count">' + sections.length + '</span></summary><ul class="nav-sub-list">' + subitems + '</ul></details>';
+        subnav = '<details class="nav-sub"' + (onBranch ? ' open' : '') + '><summary><span class="nav-sub-toggle">小节</span><span class="nav-sub-count">' + sections.length + '</span></summary><ul class="nav-sub-list">' + subitems + '</ul></details>';
       }
-      return '<li class="nav-item"><a href="' + page.url + '"' + active + '><span class="nav-num">' + num + '</span><span class="nav-label">' + escapeHtml(page.title) + '</span></a>' + subnav + '</li>';
+      return '<li class="nav-item"><a href="' + chapter.url + '"' + active + '><span class="nav-num">' + num + '</span><span class="nav-label">' + escapeHtml(chapter.title) + '</span></a>' + subnav + '</li>';
     }).join('');
     return `<div class="nav-group"><div class="nav-group-title">${escapeHtml(part.name)}</div><ul class="nav-list">${items}</ul></div>`;
   }).join('');
+}
+function chapterSectionsHtml(chapter) {
+  if (!chapter || !chapter.sections || !chapter.sections.length) return '';
+  const items = chapter.sections.map((section) => {
+    return '<li><a class="section-row" href="' + section.url + '">' +
+      '<span class="section-row-num">' + section.label + '</span>' +
+      '<span class="section-row-body"><strong>' + escapeHtml(section.title) + '</strong><span>' + escapeHtml(section.summary) + '</span></span>' +
+      '<span class="section-row-arrow" aria-hidden="true">' + icon('arrow') + '</span></a></li>';
+  }).join('');
+  return '<section class="chapter-sections" aria-label="' + (chapter.isFirst ? '项目导览小节' : '本章小节') + '">' +
+    '<div class="chapter-sections-head"><span class="chapter-sections-kicker">' + (chapter.isFirst ? 'START HERE' : 'SECTION INDEX') + '</span><span class="chapter-sections-title">' + (chapter.isFirst ? '先读项目导览' : '本章小节') + '</span><span class="chapter-sections-count">' + chapter.sections.length + ' 节</span></div>' +
+    '<ol class="chapter-sections-list">' + items + '</ol></section>';
+}
+
+function crumbsHtml(page) {
+  if (page.isFirst) return '';
+  if (page.chapter) {
+    return '<nav class="article-crumbs" aria-label="面包屑"><a href="index.html">导览</a><span class="crumb-sep">/</span><a href="' + page.chapter.url + '">' + escapeHtml(page.chapter.title) + '</a><span class="crumb-sep">/</span><span aria-current="page">' + escapeHtml(page.title) + '</span></nav>';
+  }
+  return '<nav class="article-crumbs" aria-label="面包屑"><a href="index.html">导览</a><span class="crumb-sep">/</span><span>第 ' + page.order + ' 章</span></nav>';
 }
 
 function tocHtml(headings) {
@@ -182,8 +248,8 @@ function pagerHtml(pages, index) {
   return `<nav class="pager" aria-label="章节翻页">${prevHtml}${nextHtml}</nav>`;
 }
 
-function chapterCardsHtml(pages) {
-  const cards = pages.filter((p) => !p.isFirst).map((p) => {
+function chapterCardsHtml(chapters) {
+  const cards = chapters.filter((p) => !p.isFirst).map((p) => {
     const num = String(p.order).padStart(2, '0');
     return '<a class="chapter-card" href="' + p.url + '">' +
       '<div class="chapter-card-top"><span class="chapter-card-num">' + num + '</span><span>' + escapeHtml(p.part) + '</span>' +
@@ -210,14 +276,15 @@ function sourcesHtml(page) {
     const lines = spec.lines ? `<span class="line-ref">:${escapeHtml(spec.lines)}</span>` : '';
     return `<li><code class="path-ref">${escapeHtml(spec.path)}${lines}</code></li>`;
   }).join('');
-  return `<section class="source-coords" aria-label="本章源码坐标">
-    <div class="source-coords-head"><span class="source-coords-kicker">SOURCE MAP</span><h2>本章源码坐标</h2><span class="source-coords-note">路径:起-止 · 当前源码快照</span></div>
+  const label = page.kind === 'section' ? '本页源码坐标' : '本章源码坐标';
+  return `<section class="source-coords" aria-label="${label}">
+    <div class="source-coords-head"><span class="source-coords-kicker">SOURCE MAP</span><h2>${label}</h2><span class="source-coords-note">路径:起-止 · 当前源码快照</span></div>
     <ul class="source-list">${items}</ul>
   </section>`;
 }
 
 function headHtml(page) {
-  const title = page.isFirst ? `${SITE.title} · ${SITE.tagline}` : `${page.title} · ${SITE.title}`;
+  const title = page.isFirst ? `${SITE.title} · ${SITE.tagline}` : (page.chapter ? `${page.title} · ${page.chapterTitle} · ${SITE.title}` : `${page.title} · ${SITE.title}`);
   const desc = page.summary || SITE.tagline;
   return `<head>
   <meta charset="utf-8">
@@ -252,29 +319,58 @@ function searchModalHtml() {
     </div>
     <div class="search-meta" id="search-meta">输入关键词开始搜索</div>
     <div class="search-results" id="search-results"></div>
-    <div class="search-foot"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>↵</kbd> 打开</span><span class="search-foot-note">索引自本站全部教程章节</span></div>
+    <div class="search-foot"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>↵</kbd> 打开</span><span class="search-foot-note">索引自本站全部教程页面</span></div>
   </div>
 </div>`;
 }
 
-function layoutHtml(page, pages, index, rendered, headings) {
+function summaryIsLead(page) {
+  if (!page.body || !page.summary) return false;
+  const norm = (s) => stripMarkdown(String(s)).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const plain = norm(page.body);
+  const summary = norm(page.summary.replace(/…$/, ''));
+  if (summary.length < 12) return false;
+  return plain.startsWith(summary.slice(0, Math.min(summary.length, 90)));
+}
+
+function legacyAnchorScript(page) {
+  if (page.kind !== 'chapter' || !page.sections || !page.sections.length) return '';
+  const map = {};
+  for (const section of page.sections) map[section.slug] = section.url;
+  const json = JSON.stringify(map).replace(/</g, '\\u003c');
+  return '<script>(function(){var m=' + json + ';try{var h=decodeURIComponent(location.hash.slice(1));if(h&&Object.prototype.hasOwnProperty.call(m,h))location.replace(m[h]);}catch(e){}})();</script>';
+}
+
+function layoutHtml(page, chapters, pages, index, rendered, headings) {
   const hasToc = !page.isFirst && headings.length > 0;
   const pageClass = page.isFirst ? 'page page-home' : 'page';
   const bodyClass = hasToc ? 'has-toc' : 'no-toc';
-  const sidebar = sidebarHtml(pages, page);
+  const sidebar = sidebarHtml(chapters, page);
   const pager = pagerHtml(pages, index);
-  const meta = page.isFirst ? '' : `<div class="article-meta">
+  const isSection = !!page.chapter;
+  const showSummary = page.summary && !(isSection && summaryIsLead(page));
+  const meta = page.isFirst ? '' : (isSection
+    ? `<div class="article-meta">
     <span class="meta-part">${escapeHtml(page.part)}</span>
     <span class="meta-dot"></span>
-    <span>第 ${page.order} 篇</span>
+    <span>第 ${page.chapter.order} 章 · 小节 ${page.label}</span>
+    <span class="meta-dot"></span>
+    <span>约 ${page.minutes} 分钟</span>
+  </div>`
+    : `<div class="article-meta">
+    <span class="meta-part">${escapeHtml(page.part)}</span>
+    <span class="meta-dot"></span>
+    <span>第 ${page.order} 章</span>
     <span class="meta-dot"></span>
     <span>约 ${page.minutes} 分钟</span>
     ${page.level ? '<span class="meta-level">' + escapeHtml(page.level) + '</span>' : ''}
     ${page.tags.map((t) => '<span class="meta-tag">' + escapeHtml(t) + '</span>').join('')}
-  </div>`;
+  </div>`);
   const title = page.isFirst
     ? ''
-    : `<header class="article-header"><div class="article-kicker"><span>${escapeHtml(page.part)}</span><span class="kicker-line"></span></div><h1>${escapeHtml(page.title)}</h1>${page.summary ? '<p class="article-summary">' + escapeHtml(page.summary) + '</p>' : ''}</header>`;
+    : (isSection
+      ? `<header class="article-header">${crumbsHtml(page)}<h1>${escapeHtml(page.title)}</h1>${showSummary ? '<p class="article-summary">' + escapeHtml(page.summary) + '</p>' : ''}</header>`
+      : `<header class="article-header"><div class="article-kicker"><span>${escapeHtml(page.part)}</span><span class="kicker-line"></span></div><h1>${escapeHtml(page.title)}</h1>${showSummary ? '<p class="article-summary">' + escapeHtml(page.summary) + '</p>' : ''}</header>`);
   const footerNote = `<div class="article-footer-note"><strong>读到这里，不妨对照源码。</strong><span>本教程的描述以仓库当前源码为准；当你修改了实现，请同时更新对应章节。旧的 README 与设计文档可能滞后，以源码和 <code>render_features.h</code> 为准。</span></div>`;
 
   return `<!doctype html>
@@ -309,7 +405,7 @@ ${headHtml(page)}
   <aside class="sidebar" id="sidebar" aria-label="章节导航">
     <div class="sidebar-head">
       <span class="sidebar-eyebrow">TUTORIAL INDEX</span>
-      <span class="sidebar-count">${pages.length} 篇 · ${pages.reduce((n, p) => n + (p.isFirst ? 0 : (p.headings || []).filter((h) => h.level === 2).length), 0)} 小节</span>
+      <span class="sidebar-count">${chapters.length} 章 · ${chapters.reduce((n, c) => n + c.sections.length, 0)} 小节</span>
     </div>
     <nav class="sidebar-nav">
       ${sidebar}
@@ -343,6 +439,7 @@ ${searchModalHtml()}
 <script src="assets/search-index.js"></script>
 <script src="assets/site.js"></script>
 <script src="assets/labs.js"></script>
+${legacyAnchorScript(page)}
 </body>
 </html>`;
 }
@@ -359,11 +456,12 @@ async function copyDirectory(src, dest) {
 
 async function main() {
   const pages = await loadPages();
+  const chapters = pages.filter((p) => p.kind === 'chapter');
   const first = pages.find((p) => p.isFirst) || pages[0];
   const fileMap = new Map();
   for (const page of pages) {
     fileMap.set(page.file, page.url);
-    if (page.file !== page.slug + '.md') fileMap.set(page.slug + '.md', page.url);
+    if (page.kind === 'chapter' && page.file !== page.slug + '.md') fileMap.set(page.slug + '.md', page.url);
   }
   fileMap.set('index.md', 'index.html');
 
@@ -374,8 +472,7 @@ async function main() {
   const searchIndex = [];
   let built = 0;
   const renderedPages = [];
-  // Phase 1: render every page and collect headings first so the sidebar can expose
-  // every chapter's H2 sections as collapsible sub-chapters.
+  // Phase 1: render every page and collect headings before layout.
   for (let index = 0; index < pages.length; index++) {
     const page = pages[index];
     const headings = [];
@@ -394,14 +491,23 @@ async function main() {
       return id;
     };
     let rendered = renderMarkdown(page.body, { fileMap, registerHeading });
-    rendered = rendered.replace('<!-- chapter-cards -->', chapterCardsHtml(pages));
+    rendered = rendered.replace('<!-- chapter-cards -->', chapterCardsHtml(chapters));
+    if (page.kind === 'chapter') {
+      const sectionsHtml = chapterSectionsHtml(page);
+      if (rendered.includes('<!-- chapter-sections -->')) rendered = rendered.replace('<!-- chapter-sections -->', sectionsHtml);
+      else if (sectionsHtml) rendered += sectionsHtml;
+    }
     page.headings = headings;
     renderedPages.push({ page, rendered, headings });
     searchIndex.push({
       title: page.title,
       url: page.url,
       part: page.part,
-      order: page.order,
+      order: page.chapter ? page.chapter.order : page.order,
+      label: page.chapter ? page.label : ('第 ' + String(page.order).padStart(2, '0') + ' 章'),
+      kind: page.kind,
+      chapterTitle: page.chapter ? page.chapter.title : '',
+      sort: page.chapter ? page.chapter.order * 1000 + page.order : page.order * 1000,
       summary: page.summary,
       level: page.level,
       text: stripMarkdown(page.body).slice(0, 9000),
@@ -411,7 +517,7 @@ async function main() {
   // Phase 2: write pages with the completed chapter/section context.
   for (let index = 0; index < pages.length; index++) {
     const entry = renderedPages[index];
-    const html = layoutHtml(entry.page, pages, index, entry.rendered, entry.headings);
+    const html = layoutHtml(entry.page, chapters, pages, index, entry.rendered, entry.headings);
     await fs.writeFile(path.join(OUT_DIR, entry.page.url), html, 'utf8');
     built++;
   }
@@ -432,8 +538,8 @@ async function main() {
   // A tiny offline 404 / fallback page.
   await fs.writeFile(path.join(OUT_DIR, '404.html'), `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>页面不存在 · SimpleEngine 工程教程</title><link rel="stylesheet" href="assets/style.css"><script>(function(){try{document.documentElement.dataset.theme=localStorage.getItem('se-theme')||'dark'}catch(e){document.documentElement.dataset.theme='dark'}})();</script></head><body class="no-toc"><main class="not-found"><span class="not-found-code">404</span><h1>这一页不在管线里</h1><p>链接可能写错了，或者章节文件被重命名了。</p><a class="btn btn-primary" href="index.html">回到导览</a></main></body></html>`, 'utf8');
 
-  console.log(`Built ${built} pages into ${OUT_DIR}`);
-  console.log(pages.map((p) => `  ${p.isFirst ? 'index.html' : p.url}  ←  ${p.title} (${p.minutes} min)`).join('\n'));
+  console.log(`Built ${built} pages into ${OUT_DIR} (${chapters.length} chapters, ${chapters.reduce((n, c) => n + c.sections.length, 0)} section pages)`);
+  console.log(chapters.map((p) => `  ${p.isFirst ? 'index.html' : p.url}  ←  ${p.title} (${p.sections.length} 小节)`).join('\n'));
 }
 
 main().catch((err) => {

@@ -139,7 +139,7 @@ async function main() {
     await sleep(150);
 
     // ── SSAO chapter + lab ────────────────────────────────────────────
-    await goto('ssao.html', 'theme=dark', 1400);
+    await goto('ssao-动手做调参观察清单.html', 'theme=dark', 1400);
     summary.checks.ssaoCodeBlocks = await evaluate('document.querySelectorAll(".code-block").length');
     await scrollTo('[data-lab="ssao"]');
     summary.checks.ssaoLabCanvas = await evaluate('(() => { const c = document.querySelector("[data-ssao-canvas]"); const r = c.getBoundingClientRect(); return {w: Math.round(r.width), h: Math.round(r.height), data: c.width > 0 && c.height > 0}; })()');
@@ -151,9 +151,12 @@ async function main() {
     summary.checks.ssaoReadoutAfter = await evaluate('document.querySelector("[data-ssao-readout]").innerText');
 
     // ── Materials GGX lab ────────────────────────────────────────────
-    await goto('materials.html', 'theme=dark', 1300);
-    summary.checks.materialsTocLinks = await evaluate('document.querySelectorAll(".toc-list a").length');
+    await goto('materials.html', 'theme=dark', 900);
     summary.checks.materialSourceRanges = await evaluate('document.querySelectorAll(".source-list .line-ref").length');
+    summary.checks.materialSectionRows = await evaluate('document.querySelectorAll(".chapter-sections .section-row").length');
+    await goto('materials-shader-侧数值如何变成颜色.html', 'theme=dark', 1300);
+    summary.checks.materialsTocLinks = await evaluate('document.querySelectorAll(".toc-list a").length');
+    summary.checks.sectionCrumbs = await evaluate('document.querySelector(".article-crumbs")?.innerText || ""');
     await scrollTo('[data-lab="ggx"]');
     summary.checks.ggxCanvas = await evaluate('(() => { const c = document.querySelector("[data-ggx-canvas]"); const r = c.getBoundingClientRect(); return {w: Math.round(r.width), h: Math.round(r.height)}; })()');
     await screenshot('verify-ggx-lab.png');
@@ -163,7 +166,7 @@ async function main() {
     summary.checks.ggxOut = await evaluate('document.querySelector("[data-ggx-out]").textContent');
 
     // ── UI input lab ──────────────────────────────────────────────────
-    await goto('ui-input.html', 'theme=dark', 1300);
+    await goto('ui-input-一张谁拿了鼠标的决策图.html', 'theme=dark', 1300);
     await scrollTo('[data-lab="route"]');
     summary.checks.routeInitial = await evaluate('document.querySelector("[data-route-verdict]").innerText');
     await evaluate('(() => { const m = document.querySelector("[data-route-mode=key]"); m.click(); const t = document.querySelector("[data-route=text]"); t.checked = true; t.dispatchEvent(new Event("change", {bubbles:true})); })()');
@@ -199,7 +202,7 @@ async function main() {
     const allPages = (await fs.readdir(SITE)).filter((f) => f.endsWith('.html') && f !== '404.html');
     const pageChecks = [];
     for (const file of allPages) {
-      await goto(file, 'theme=dark', 450);
+      await goto(file, 'theme=dark', 280);
       const info = await evaluate('({title: document.title, h1: document.querySelectorAll("h1").length, toc: document.querySelectorAll(".toc-list a").length, overflow: document.documentElement.scrollWidth - window.innerWidth})');
       pageChecks.push({ file, ...info });
     }
