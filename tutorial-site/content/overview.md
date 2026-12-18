@@ -8,11 +8,11 @@ level: 入门
 tags: [项目导览, 架构, Vulkan]
 home: true
 sources:
-  - main.cpp
-  - CMakeLists.txt
-  - src/render/render_features.h
-  - src/render/renderer_rendering.cpp
-  - src/core/engine.cpp
+  - main.cpp:519-818
+  - CMakeLists.txt:1-1186
+  - src/render/render_features.h:1-216
+  - src/render/renderer_rendering.cpp:1830-1994
+  - src/core/engine.cpp:1396-1543, 3788-4678
 ---
 
 <!-- raw -->
@@ -113,7 +113,7 @@ sources:
 
 ## 它能表现什么
 
-下面这些能力不是 PPT 列表，而是当前主线代码里真实存在的实现。每一项都可以在面板或命令里看到结果。
+下面把**主线能直接触发的实现**和**可选扩展 / 未接线代码**分开。判断标准不是“仓库里有没有这个文件”，而是：默认构建会不会编译到、主循环有没有调用、有没有能触发它的入口。每篇教程末尾的源码坐标会给出对应实现，行号以当前源码快照为准。
 
 <!-- raw -->
 <div class="pillar-grid">
@@ -148,7 +148,7 @@ sources:
 - **Ray Query 路径**：compute shader 逐像素追踪主射线、阴影射线、反射/折射、厚玻璃吸收、镜面反射与一次漫反射 GI；输出线性深度供后处理使用。
 - **共享后处理**：SSAO + 5×5 高斯去噪、DOF、运动模糊、HDR Bloom、可选 ACES / Reinhard / Uncharted2 色调映射、FXAA；Ray Query 还有 GI 的时间累积与降噪；shader 中保留了 TAA resolve 代码，但渲染器目前把它显式关闭。
 - **环境与光照**：程序化天空、Radiance HDR / KTX 立方图环境、HDR 探针预过滤 mip 链、解析 IBL 回退、平行光/点光/聚光与发射体。
-- **几何与效果**：GPU 粒子、平面反射资源（接口保留，主线开关默认关闭）、选中描边，以及条件启用的 3D Gaussian Splatting 与不透明度微图（OMM）。
+- **几何与效果**：GPU 粒子与选中描边。平面反射、3DGS、OMM 等属于可选或未接线扩展，见本节末尾。
 
 ### 资产与工具
 
@@ -159,12 +159,25 @@ sources:
 
 ### 工程与玩法系统
 
-- **角色**：glTF 骨骼、计算蒙皮、变形目标、动画状态机、程序化 IK/落脚/注视、Jolt 角色胶囊与布娃娃。
-- **物理**：Jolt Physics；刚体、凸包角色、静态场景碰撞、射线查询，还有一组可选的计算着色器物理演示。
-- **音频**：OpenAL Soft 流式播放；HRTF 处理同时存在 CPU 回退与 GPU compute 路径。
+- **角色**：glTF 骨骼、计算蒙皮、变形目标、动画状态机、Jolt `CharacterVirtual`（由角色网格顶点生成的凸包碰撞体）、布娃娃与视角接管。
+- **物理**：两套世界并存：`PhysicsSystem` 用 GPU compute 模拟自研刚体（主线强制 GPU-only，无 CPU 回退）；角色、道具、地形碰撞由 Jolt 的 `JoltPhysicsWorld` 负责。
+- **音频**：OpenAL Soft 流式播放；HRTF 正常路径走 GPU compute，`SetHRTFCPUOnly(true)` 会被忽略；代码仍保留 renderer 不可用时的 CPU 回退分支。
 - **脚本与玩法**：自研 JSON 解释器，按“事件 → 动作”的规则驱动区域、任务、对话、掉落、输入映射和存档；原生插件通过导出 `SeScriptRegister()` 的 DLL 扩展。
 - **地形**：高度图导入为网格和渲染实体，CPU/Jolt 碰撞由同一份高度网格生成；分块 LOD 与 splat 混合仍处在计划阶段。
 - **可观测性**：校验层、RenderDoc 标记、时间线信号量 GPU 计时、`SE_CAPTURE_FRAME` 截图自动化、日志分流，以及可选的 NVIDIA Nsight Aftermath GPU 崩溃转储。
+
+### 可选扩展与未接线能力
+
+> [!OPTIONAL] 有代码或接口，不等于主线已经启用
+> 下面这些能力在仓库里能找到实现、接口或扩展点，但当前主线不保证会自动执行。学习时把它们当作扩展/实验项目；每项的具体状态见对应章节。
+>
+> - **程序化 IK / 落脚 / 注视**：`AnimationComponent` 只有 `SetProceduralCallback()` 扩展挂点；没有 IK 实现，主流程也没有注册回调。旧设计文档里的 `ProceduralIK` / FABRIK 文件不存在。
+> - **平面反射**：`enablePlanarReflections` 默认关闭；`SetPlanarReflectionsEnabled()` / `TogglePlanarReflections()` 存在，但当前没有 UI 或快捷键调用它们。
+> - **3D Gaussian Splatting（3DGS）**：`GaussianSplatRenderer` 与 `LoadGaussianSplat()` 有实现，但当前主循环和编辑器都没有调用入口；需要自己增加加载命令或按钮。
+> - **不透明度微图（OMM）**：`Courses/` 构建器与面板可编译；当前主线没有实例化 `OmmIntegration`，也不会设置 shader UBO 的 OMM 开关或注册 micromap provider，因此阴影仍走候选 alpha 测试。
+> - **地形曲面细分**：设备支持时可创建 PATCH_LIST + TCS/TES 管线，但没有接入实际的 Terrain draw；地形碰撞仍是 CPU/Jolt。
+> - **Ray Query TAA**：`ray_query.slang` 保留 TAA resolve 代码，但 CPU 侧 UBO 写死 `taaEnabled = 0`、`taaBlend = 0`、`taaHistoryValid = 0`。
+> - **RenderGraph 与 `sw_*` 独立 Pass**：部分可选 Pass 会在扩展初始化时建立对象，但初始全部 `enabled = false`，当前主线渲染不依赖它们。
 
 ## 一次运行里到底有哪些东西
 
@@ -176,9 +189,21 @@ sources:
 
 随后 `Engine::Run()` 进入主循环：处理平台事件 → 计算 delta → `Update(deltaTime)` → `Render()` → 提交并 Present。`Update` 里跑物理、角色、音频、脚本、相机与实体组件；`Render` 对实体做快照，然后把这一帧交给 `Renderer::Render()`。从第 3 篇开始，我们会沿着这条路径一路读到真正的 draw call。
 
+## 开始之前：前置条件
+
+> [!IMPORTANT] 先补齐基础，再读 SimpleEngine 的实现
+> 你需要先学习下面这些课程与资料，再回头来学习本教程。不要求每一项都精通，但至少要达到“看到光栅化、PBR、描述符、帧调试器时知道它在做什么”的程度。
+
+1. **图形学基础**：必须具备图形学基础知识。推荐在 Bilibili 观看闫令琪教授的 [GAMES101：现代计算机图形学入门](https://www.bilibili.com/video/BV1X7411F744) 与 [GAMES202：高质量实时渲染](https://www.bilibili.com/video/BV1YK4y1T7yY)。对 GAMES 其他系列课程感兴趣，可以看 [GAMES 官网](https://games-cn.org/)。
+2. **图形 API**：熟悉任意一款图形 API。推荐 [LearnOpenGL 中文教程](https://learnopengl-cn.readthedocs.io/zh/latest/) 和 [Vulkan Tutorial](https://docs.vulkan.org/tutorial/latest/00_Introduction.html)（本引擎使用 Vulkan）。
+3. **图形调试工具**：会使用任意一款图形调试工具。本教程使用 [RenderDoc](https://renderdoc.org/)；作者日常常用 [NVIDIA Nsight Graphics](https://docs.nvidia.com/nsight-graphics/index.html)。下载、配置与使用见 [调试、性能与诊断](debugging.md)。
+4. **论文与延伸阅读**：想进一步了解某个算法，可以在 [SIGGRAPH](https://www.siggraph.org/) 和 [ACM SIGGRAPH 论文集](https://dl.acm.org/conference/siggraph) 中查找相关论文。
+
+如果只是想找一个具体功能的实现位置，也建议先确认第 2、3 项；直接跳到材质、SSAO 或 Ray Query 章节时，这两项会频繁用到。
+
 ## 这些章节怎么读
 
-不要求从头读到尾。可以按你的问题选路线：
+不要求从头读到尾。可以按你的问题选路线；左侧导航中每一章都可以展开成带编号的小节（如 05.1），小节都有自己的锚点，方便单独阅读和修改。具体路线：
 
 <!-- raw -->
 <div class="route-list">
@@ -196,6 +221,9 @@ sources:
 - 旧 README 仍把 VMA、RenderGraph、GPU-Driven Culling、Deferred、OIT 等列为核心特性；实际主线使用的是 `MemoryPool` 与 Renderer 直接录制命令，RenderGraph 和一组 `sw_*` 独立 Pass 虽然能编译，但**没有驱动主帧**。
 - `simple_engine_config.h` 里有不少宏来自早期扩展阶段，默认值未必代表当前是否真的启用。真正的开关统一在 `RenderFeatures` 里，并由 `Renderer::ApplyRenderFeatures()` 每帧同步。
 - 材质文档里曾写“全局材质模板”，后来被移除；当前只有“资产/Spec 默认 → 场景覆写 → GPU”三层，编辑器里改的是场景覆写层。
+
+> [!NOTE] 代码与状态的阅读约定
+> 本教程里**标了文件路径和行号的代码块是从当前源码直接截取的**；只标文件名的短片段用于解释局部逻辑，标有“示意”的是伪代码/简化流程。没有实现或没有接线的功能不会给出伪造的可运行代码，而是用 `[!OPTIONAL]` 标为可选扩展，并说明缺哪一步。章节末尾的源码坐标带 `路径:起-止`，`check.mjs` 会校验区间是否越界。
 
 因此本教程的判断顺序是：
 

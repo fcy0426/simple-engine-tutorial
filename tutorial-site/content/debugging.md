@@ -3,18 +3,18 @@ title: 调试、性能与诊断
 slug: debugging
 order: 16
 part: 工程
-summary: 画面不对时先看验证层、RenderDoc、截图与日志；帧率不对时用 GPU 时间戳与特性开关定位；设备丢失时用 Aftermath 和同步检查追根因。这一篇是一份面向 SimpleEngine 的排障手册。
+summary: 画面不对时先看验证层、RenderDoc / Nsight Graphics、截图与日志；帧率不对时用 GPU 时间戳与特性开关定位；设备丢失时用 Aftermath 和同步检查追根因。这一篇是一份面向 SimpleEngine 的排障手册。
 level: 实用
-tags: [调试, 性能, RenderDoc, Aftermath, Validation]
+tags: [调试, 性能, RenderDoc, Nsight Graphics, Aftermath, Validation]
 sources:
-  - main.cpp
-  - src/render/renderer_core.cpp
-  - src/render/renderer_rendering.cpp
-  - src/render/renderer.h
-  - src/render/renderdoc_debug_system.cpp
-  - src/ui/performance_stats_panel.h
-  - src/core/crash_reporter.h
-  - src/core/tee_log.h
+  - main.cpp:519-818
+  - src/render/renderer_core.cpp:618-671
+  - src/render/renderer_rendering.cpp:1523-1688, 1830-1994
+  - src/render/renderer.h:975-977, 1414-1445, 2262-2271, 3152-3278, 4549-4555, 4728-4732
+  - src/render/renderdoc_debug_system.cpp:1-168
+  - src/ui/performance_stats_panel.h:1-41
+  - src/core/crash_reporter.h:1-497
+  - src/core/tee_log.h:1-232
 ---
 
 渲染问题最耗时间的部分往往不是修 bug，而是判断它属于哪一层：数据错了、同步错了、状态错了、资源没加载，还是代码根本没执行。SimpleEngine 提供了几层诊断能力，正确组合能把大多数问题从“玄学”变成可验证的假设。
@@ -33,7 +33,7 @@ sources:
 | `[Material]` | 材质资产扩展、覆盖与贴图还原 |
 | `[Character] / [Skin] / [Ragdoll]` | 角色生成、蒙皮调色板、布娃娃 |
 | `[Terrain]` | 高度图解码、glTF/碰撞生成与失败原因 |
-| `[OMM]` | 不透明度微图支持与构建统计 |
+| `[OMM]` | 只有显式初始化 OMM 课程模块后才会出现；当前主线不实例化它 |
 | `[GI]` | GI 降噪门控、历史是否有效、显示路径 |
 | `[Capture]` | 自动截图帧号与输出路径 |
 | `[Save] / [Session]` | 存档读写、会话脏标记、退出审批 |
@@ -41,7 +41,7 @@ sources:
 `TeeLog` 把输出同时写控制台与日志文件，避免 GUI 进程丢失 stdout。崩溃报告写到 `crashes/`；可选 Aftermath 转储写到 `aftermath/`。
 
 > [!NOTE] 启动时一次看全，问题少一半
-> 很多“功能完全没出现”的问题在启动日志里已有答案：GPU 不支持 ray query、mesh shader 不可用、某个着色器没编译、场景没有灯光、TLAS 被跳过、OMM 缺少设备地址命令。先读日志再改代码。
+> 很多“功能完全没出现”的问题在启动日志里已有答案：GPU 不支持 ray query、mesh shader 不可用、某个着色器没编译、场景没有灯光、TLAS 被跳过；只有在你显式接入 OMM 模块后，才可能看到 OMM 的设备地址/构建路由日志。先读日志再改代码。
 
 ## 第二层：Vulkan 验证层与同步
 
@@ -57,7 +57,11 @@ Debug 构建通过 `ENABLE_VALIDATION_LAYERS` 开启 `VK_LAYER_KHRONOS_validatio
 > [!DANGER] 不要用“关验证层”掩盖问题
 > 同步/布局/描述符错误在开发卡上可能“恰好能跑”，在别的驱动上表现为花屏、黑屏或 DeviceLost。验证层报错应被当成必须解释的异常；只有确认是驱动/层版本差异的已知无害提示才可忽略，并应在代码注释或日志里写清楚。
 
-## 第三层：RenderDoc 帧捕获
+## 第三层：帧调试工具（RenderDoc / Nsight Graphics）
+
+### RenderDoc
+
+从 [RenderDoc 官网](https://renderdoc.org/) 下载对应平台的版本，安装后使用 **Launch Application** 启动引擎（Working Directory 建议指向包含 `shaders/` 与 `Assets/` 的目录，命令行参数按需填写，例如 `--scene=sponza`）；也可以在引擎启动后附加/注入。使用说明见 [RenderDoc 文档](https://renderdoc.org/docs/)。
 
 `RenderDocDebugSystem` 在运行时动态加载 RenderDoc API（不链接 `renderdoc_app.h`，所以没有硬依赖）。只有在进程里已经挂载 RenderDoc（例如从 RenderDoc 启动或在启动前注入）时 `LoadRenderDocAPI()` 才成功；之后可以在面板/调试系统里触发捕获或调用 `TriggerCapture` / `StartFrameCapture` / `EndFrameCapture`。
 
@@ -70,6 +74,14 @@ Debug 构建通过 `ENABLE_VALIDATION_LAYERS` 开启 `VK_LAYER_KHRONOS_validatio
 5. 对比两张捕获：一帧 Raster、一帧 Ray Query，看看哪些资源不同。
 
 引擎自代的 RenderDoc 钩子是“可选增强”，不是启动依赖；没有 RenderDoc 时相关调用应安全地 no-op。若面板按钮无反应，先确认调试系统在启动时是否成功加载 API。
+
+### Nsight Graphics
+
+作者日常更常用 [NVIDIA Nsight Graphics](https://docs.nvidia.com/nsight-graphics/index.html)，下载与系统要求见 [NVIDIA 官方页面](https://developer.nvidia.com/nsight-graphics)。它同样通过 **Launch Application** 启动引擎或附加到目标进程，不需要为了调试修改引擎代码。常用入口：
+
+- **Frame Debugger**：逐个检查 draw/dispatch 的管线状态、资源绑定与输出；
+- **GPU Trace**：查看各 pass 在 GPU 时间线上的占用、带宽与性能瓶颈；
+- **Crash Dump Inspector**：打开发动机 Aftermath 生成的 GPU 崩溃转储（见下文 DeviceLost 部分）。
 
 ## 第四层：确定性的截图对比
 

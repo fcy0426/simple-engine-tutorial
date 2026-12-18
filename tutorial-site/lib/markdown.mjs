@@ -10,6 +10,7 @@ const CALLOUTS = {
   WHY:       { cls: 'why',       label: '为什么这样设计', icon: '?' },
   SOURCE:    { cls: 'source',    label: '源码坐标', icon: '#' },
   OFFICIAL:  { cls: 'official',  label: '对照官方教程', icon: '↗' },
+  OPTIONAL:  { cls: 'optional',  label: '可选扩展', icon: '◇' },
   LAB:       { cls: 'lab',       label: '互动实验', icon: '◉' },
 };
 

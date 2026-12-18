@@ -7,15 +7,15 @@ summary: 地形不自动加载，而是由面板把高度图在运行时变为 g
 level: 基础
 tags: [地形, 开放世界, 3DGS, OpenXR]
 sources:
-  - src/world/terrain_import.h
-  - src/world/terrain_import.cpp
-  - src/world/terrain_collision.h
-  - src/world/terrain_collision.cpp
-  - src/core/engine.cpp
-  - src/render/renderer.h
-  - src/renderer/passes/gs_splat.h
-  - docs/backlog.md
-  - docs/open_world_plan.md
+  - src/world/terrain_import.h:1-65
+  - src/world/terrain_import.cpp:105-196, 252-452
+  - src/world/terrain_collision.h:1-39
+  - src/world/terrain_collision.cpp:1-127
+  - src/core/engine.cpp:3788-4585
+  - src/render/renderer.h:1030-1060, 3600-3628
+  - src/renderer/passes/gs_splat.h:1-173
+  - docs/backlog.md:1-89
+  - docs/open_world_plan.md:1-176
 ---
 
 ## 地形当前是什么状态
@@ -137,12 +137,16 @@ struct HeightField {
 
 ## 其它可选与实验模块
 
+> [!OPTIONAL] 默认主线之外
+> 这一节列出的模块都**不属于默认主线**：3DGS 有实现但没有调用入口，地形细分管线没有接入绘制，OpenXR 默认编译关闭，RenderGraph / 旧 `sw_*` Pass 也不驱动主帧。请按扩展项目对待。
+
 除了地形，仓库里还有几类必须区分“在主线”与“可选用/实验”的技术：
 
 ### 3D Gaussian Splatting（3DGS）
 
 - 代码：`src/renderer/passes/gs_splat.*` + `src/renderer/passes/ply_loader.*` + `shaders/mesh/gs_splat.mesh.slang`；
-- 由 `ENABLE_GS_SPLAT` 控制，默认 1；
+- 由 `ENABLE_GS_SPLAT` 宏控制，默认 1（它作用于编译，不是运行时入口）；
+- **当前主流程没有调用 `LoadGaussianSplat()`**：主循环、命令行和 ImGui 都没有入口。要使用它，需要自己加一个加载按钮/命令行参数/脚本调用；
 - 依赖 `VK_EXT_mesh_shader`，不支持的设备上 `LoadGaussianSplat` 会拒绝并打印原因；
 - 从 PLY 文件加载高斯点（仓库里有 `Assets/gs/sphere.ply` 示例），采用 0 阶球谐、mesh shader 做 EWA 投影与排序/绘制；
 - 它**不是**把高斯点变成三角形进 TLAS；与 Ray Query 的交互需要单独验证，不是“光追会自动支持”。
@@ -158,7 +162,7 @@ struct HeightField {
 
 - `src/compute/cloth_simulation.*`、`src/compute/particle_system.*` 是早期 compute 演示模块；
 - `src/renderer/render_graph/*` 与 `sw_*` 独立 Pass 保留但未驱动主帧（见第 4 篇）；
-- `src/physics/physics_system.cpp` 的可选 GPU 物理与 `src/physics/jolt_world.cpp` 的 Jolt 世界并存（见第 14 篇）；
+- `src/physics/physics_system.cpp` 的 GPU-only 物理与 `src/physics/jolt_world.cpp` 的 Jolt 世界并存（见第 14 篇；GPU 物理是强制的，不是可选项）；
 - `simple_engine_config.h` 里仍保留着一批旧阶段的可选宏默认值，它们不代表功能已在主线启用。
 
 > [!DANGER] “有源文件”不等于“在主线的可见功能”

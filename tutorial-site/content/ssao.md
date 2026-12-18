@@ -7,12 +7,12 @@ summary: 没有 G-Buffer 的前向渲染里，SSAO 怎么拿到位置与法线�
 level: 深入
 tags: [SSAO, 环境光遮蔽, 后处理]
 sources:
-  - shaders/sw_modules/ssao/ssao.slang
-  - shaders/sw_modules/ssao/ssao_blur.slang
-  - src/renderer/postprocess/post_process_manager.cpp
-  - src/renderer/postprocess/post_process_manager.h
-  - src/render/render_features.h
-  - src/render/renderer_core.cpp
+  - shaders/sw_modules/ssao/ssao.slang:1-261
+  - shaders/sw_modules/ssao/ssao_blur.slang:1-74
+  - src/renderer/postprocess/post_process_manager.cpp:135-182, 329-437, 575-1042
+  - src/renderer/postprocess/post_process_manager.h:1-259
+  - src/render/render_features.h:1-216
+  - src/render/renderer_core.cpp:487-543
 ---
 
 环境光遮蔽（Ambient Occlusion，AO）描述的是“一个点能从半球里接收到多少环境光”。最朴素的近似是：在该点法线朝向的半球内撒一组方向，向场景发射线，看有多少条在很短的距离内被挡住。Screen-Space AO（SSAO）把“向场景发射线”换成“采样屏幕上的深度缓冲”：**只用当前帧的深度和法线来近似周围 geometries 对一点的遮挡**。它不是全局光照，但很便宜，能立刻让墙角、砖缝和物体接触面“落地”。
@@ -85,7 +85,7 @@ float ssaoIntensity = 1.0f;
 
 这些值从 `RenderFeatures` 每帧复制过来（`ssao / ssaoRadius / ssaoBias / ssaoIntensity`），UI 的默认场景把它打开。push constant 里的数据如下（`ssao.slang`）：
 
-```cpp
+```slang
 struct SsaoPushConstants
 {
     float texelSizeX, texelSizeY;
@@ -107,7 +107,7 @@ struct SsaoPushConstants
 
 这是整段代码里最容易弄错的地方。引擎用 `glm::perspective` 构造投影且**没有定义 `GLM_FORCE_DEPTH_ZERO_TO_ONE`**，所以其裁剪空间 `z` 在 `[-1, 1]`（GL 风格）；而 Vulkan 的深度附件存储的是视口映射后的 `(z_ndc + 1) / 2 ∈ [0, 1]`。所以 shader 里先做：
 
-```cpp
+```slang
 float StoredToNdcZ(float raw) { return raw * 2.0 - 1.0; }
 
 float LinearizeDepth(float ndcZ, float nearZ, float farZ)
@@ -118,7 +118,7 @@ float LinearizeDepth(float ndcZ, float nearZ, float farZ)
 
 Ray Query 的深度不是这个约定：它是光线到命中点的**视线上距离**，本身线性。因此 `DepthDistance()` 用 `pc.linearize` 切换：
 
-```cpp
+```slang
 float DepthDistance(float raw)
 {
     if (!(raw > 0.0)) return 0.0;
@@ -142,7 +142,7 @@ float DepthDistance(float raw)
 
 ### 法线从屏幕导数来
 
-```cpp title="ssao.slang：法线与可靠性检查"
+```slang title="ssao.slang：法线与可靠性检查"
 float3 P = ViewPosition(i.uv, rawCenter, dCenter);
 float3 N = normalize(cross(ddx(P), ddy(P)));
 if (dot(N, P) > 0.0) N = -N;   // 视空间相机看向 -Z，法线应朝向相机
@@ -163,7 +163,7 @@ if (!(dot(N, -P) > 0.05) || any(isnan(N))) {
 
 `ssao.slang` 不依赖噪声纹理，而是直接循环 20 个样本：
 
-```cpp title="ssao.slang"
+```slang title="ssao.slang"
 const int kSamples = 20;
 const float goldenAngle = 2.39996323;
 float occlusion = 0.0;
@@ -185,7 +185,7 @@ for (int s = 0; s < kSamples; ++s) {
 
 ### 从法线得到 TBN
 
-```cpp
+```slang
 float3 rvec = float3(cos(ang), sin(ang), 0.0);
 float3 T = normalize(rvec - N * dot(rvec, N));  // Gram-Schmidt
 float3 B = cross(N, T);
@@ -198,7 +198,7 @@ float3x3 TBN = transpose(float3x3(T, B, N));
 
 旋转角 `ang` 来自屏幕像素取模 `4×4` 的固定角度表：
 
-```cpp
+```slang
 int cellX = int(pixel.x) % 4;
 int cellY = int(pixel.y) % 4;
 float ang = kAngles[cellY * 4 + cellX]; // 16 个角度，按 22.5° 步进覆盖一整圈
@@ -213,7 +213,7 @@ float ang = kAngles[cellY * 4 + cellX]; // 16 个角度，按 22.5° 步进覆�
 
 光栅 GPU 上没有任意视角的投影矩阵，但这里只对**当前相机投影**投影，因此只需 `invProj` 的对角元素：
 
-```cpp
+```slang
 float2 projScale = rcp(float2(pc.invProj[0][0], pc.invProj[1][1]));
 
 for (...) {
@@ -229,7 +229,7 @@ for (...) {
 
 ### 深度比较与 range check
 
-```cpp
+```slang
 float dSample = DepthDistance(sceneDepth.SampleLevel(suv, 0).r);
 if (dSample <= 0.0) continue;
 
@@ -245,7 +245,7 @@ occlusion += (sampleZ >= S.z + pc.bias ? 1.0 : 0.0) * rangeCheck;
 
 最终：
 
-```cpp
+```slang
 float occlusionRatio = occlusion / float(kSamples);
 float ao = saturate(1.0 - occlusionRatio * pc.intensity);
 ao = pow(ao, 1.35);
@@ -258,7 +258,7 @@ return float4(ao, ao, ao, 1.0);
 
 `ssao_blur.slang` 是一个 5×5 高斯：
 
-```cpp
+```slang
 static const float w[5] = {1.0, 4.0, 6.0, 4.0, 1.0};  // 1-4-6-4-1
 for (int y = -2; y <= 2; ++y)
 for (int x = -2; x <= 2; ++x)

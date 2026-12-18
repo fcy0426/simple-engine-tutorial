@@ -7,18 +7,21 @@ summary: 不写 ray generation shader，只用一个 compute shader 也能做路
 level: 深入
 tags: [RayQuery, BLAS, TLAS, GI, 光追]
 sources:
-  - src/render/renderer_ray_query.cpp
-  - src/render/renderer_rendering.cpp
-  - src/render/renderer.h
-  - shaders/raytracing/ray_query.slang
-  - shaders/compute/gi_composite.comp.slang
-  - shaders/common/shadow_utils.slang
-  - shaders/common/common_types.slang
+  - src/render/renderer_ray_query.cpp:49-2060
+  - src/render/renderer_rendering.cpp:1830-1994
+  - src/render/renderer.h:293-439, 548-560
+  - shaders/raytracing/ray_query.slang:19-19, 171-182, 557-704, 729-914, 1068-1756, 1952-2431
+  - shaders/compute/gi_composite.comp.slang:1-120
+  - shaders/common/shadow_utils.slang:1-257
+  - shaders/common/common_types.slang:1-343
 ---
 
 Ray Query（`VK_KHR_ray_query`）是 Vulkan 光线追踪里最“轻”的一种形式：不使用 ray tracing pipeline，不需要 shader binding table，而是在任意 shader（这里是 compute）里内联创建 `RayQuery` 对象，自己决定何时 `Proceed()`、何时提交命中。它把“求交”交给硬件加速结构，把“命中后去哪、怎么着色、要不要继续追”的控制权留在普通 shader 里，因此特别适合把已有的前向渲染器逐步改造成路径追踪器。
 
 SimpleEngine 的 Ray Query 路径正是这样：**一个 8×8 线程组的 compute shader，输出线性 HDR 颜色与深度，之后接入与光栅完全相同的后处理链。**
+
+> [!NOTE] 本章状态
+> Ray Query 主路径已接入主线：BLAS/TLAS、二次射线、阴影、GI、TAA 代码等都在源码中。但 **TAA resolve 被 CPU 侧显式关闭**，**OMM 只是 `Courses/` 里的可选扩展且当前未初始化**；不要把这两项算作默认画面能力。
 
 ## 数据准备：BLAS、TLAS 与两张表
 
@@ -37,7 +40,7 @@ geometry.geometry.triangles.indexData     = indexAddress;
 ```
 
 - 顶点和索引不是通过 buffer 描述符，而是通过 **buffer device address** 给求交单元；shader 侧也直接用地址解引用顶点/索引来在命中后读取属性。
-- 普通不透明网格标记为 `eOpaque`，允许求交单元对最近命中直接提交；OMM 启用且挂载了 micromap 时取消该标志，否则“unknown”区域会被当成不透明而不触发候选处理。
+- 普通不透明网格标记为 `eOpaque`，允许求交单元对最近命中直接提交；代码为 OMM 预留了条件分支（`ommPNext ? ... : eOpaque`），但当前主线没有注册 provider，`ommPNext` 实际为 `nullptr`。
 - 可变形网格（蒙皮、morph）额外带 `eAllowUpdate`，以支持每帧 refit；静态网格只带 `ePreferFastTrace`。
 - 初始 BLAS 必须从**静置姿态缓冲**构建。若从一个尚未被 compute skinning 写入的输出缓冲建 BVH，后续 refit 会一直与无效几何不匹配；这是“Ray Query 下角色静止”的历史根因。
 
@@ -65,7 +68,7 @@ instFlags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
 
 `geometryInfoBuffer` 与实例一一对应：
 
-```cpp
+```slang
 struct GeometryInfo {
     uint64_t vertexBufferAddress;
     uint64_t indexBufferAddress;
@@ -114,7 +117,7 @@ Ray Query 侧的 UBO 也使用同样方法：`RayQueryUniformBufferObject` 为 4
 
 Ray Query shader 的入口（`shaders/raytracing/ray_query.slang`）：
 
-```cpp
+```slang
 void main(uint3 dispatchThreadID : SV_DispatchThreadID)
 {
     uint2 pixelCoord = dispatchThreadID.xy;
@@ -141,7 +144,7 @@ void main(uint3 dispatchThreadID : SV_DispatchThreadID)
 
 `traceRay()` 是 shader 的“求交器”：
 
-```cpp title="ray_query.slang：inline ray query"
+```slang title="ray_query.slang：inline ray query"
 RayQuery<RAY_FLAG_NONE> q;
 q.TraceRayInline(tlas, RAY_FLAG_NONE, primaryMask, ray);
 
@@ -162,7 +165,7 @@ if (q.CommittedStatus() == COMMITTED_TRIANGLE_HIT) { ... }
 - 如果顶点地址为 0（几何还未上传），返回一个基于材质的稳定调试色，避免整片平面灰；这是流式资产加载期间的权宜。
 
 > [!NOTE] 为什么不用传统光追管线的 any-hit
-> 使用 `RayQuery` 是引擎从“光栅为主、光追为辅”的架构演化来的：它可以直接复用已有的 Raster 后处理、descriptor、物理和编辑器，代价是不能使用硬件 any-hit shader 与 SBT 管线的专用优化。OMM 课程模块（第 18 篇）正是在这个限制下额外接入了 `VK_KHR_opacity_micromap`：把多数 micro-triangles 的透明度状态前置到加速结构，减少 any-hit/候选循环的工作。
+> 使用 `RayQuery` 是引擎从“光栅为主、光追为辅”的架构演化来的：它可以直接复用已有的 Raster 后处理、descriptor、物理和编辑器，代价是不能使用硬件 any-hit shader 与 SBT 管线的专用优化。OMM 课程模块（第 18 篇）尝试在这个限制下接入 `VK_KHR_opacity_micromap`，把微三角形的透明度状态前置到加速结构；但当前主线只编译了模块，尚未实例化、注册 provider 或填充 `useOpacityMicromapShadows`。
 
 ## 直接光、阴影与二次射线
 
@@ -267,11 +270,11 @@ GI 收集的射线同时可以统计“有多少条打中了遮挡”，形成�
 - **TAA resolve**：代码存在，但当前被 UBO 字段关闭。
 - **体积/次表面/焦散**：有 shader 分支与面板，但属于相对新的近似，视觉与性能都需针对场景调；不要当成已验证的物理正确效果。
 - **屏幕空间透明排序**：Ray Query 不依赖绘制顺序，但玻璃属性的法线在 refit 后使用静置顶点缓冲的问题，仍可能导致次级射线属性偏差（见前文警告）。
-- **OMM 硬件可用性**：模块编译在主线上，但运行时根据扩展与 `vkCreateAccelerationStructure2KHR` 降级；详见第 18 篇。
+- **OMM 硬件可用性**：当前只编译了课程模块；主线未实例化 `OmmIntegration`、未注册 provider、未填充 `useOpacityMicromapShadows`，所以默认仍走候选 alpha 测试。真正接入后还要检查扩展与 `vkCreateAccelerationStructure2KHR` 支持；详见第 18 篇。
 - **对 TLAS 命中的顶点属性读取**：需要随几何动态更新路径一起检查，不能只看阴影是否出现。
 
 > [!WHY] 为什么用“compute + Ray Query”而不是直接上完整 ray tracing pipeline
-> 这个引擎的强项是两条路径共享编辑器、后处理、物理和脚本；Ray Query 可以直接嵌进现有 compute + render 管线，不必引入 SBT、shader 绑定表与一套单独的光追场景管理。它牺牲了一部分硬件调度与 any-hit 专用能力，换来架构复杂度可控。OMM 模块作为课程扩展，再在这个基础之上逐步补齐硬件特性。
+> 这个引擎的强项是两条路径共享编辑器、后处理、物理和脚本；Ray Query 可以直接嵌进现有 compute + render 管线，不必引入 SBT、shader 绑定表与一套单独的光追场景管理。它牺牲了一部分硬件调度与 any-hit 专用能力，换来架构复杂度可控。OMM 目前是“代码已准备、主线未接电”的课程扩展方向。
 
 下一篇从“光线”回到“粒子”：一个贯穿两条路径的 compute 更新 + billboard 叠加案例。
 

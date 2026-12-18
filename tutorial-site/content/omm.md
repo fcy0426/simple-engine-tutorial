@@ -7,18 +7,21 @@ summary: Alpha 遮罩植被与栅栏为什么让光追阴影变慢？Opacity Mic
 level: 深入
 tags: [OMM, RayQuery, 课程模块, Vulkan扩展]
 sources:
-  - Courses/README.adoc
-  - Courses/opacity_micromap_builder.h
-  - Courses/opacity_micromap_builder.cpp
-  - Courses/omm_integration.h
-  - Courses/omm_integration.cpp
-  - Courses/omm_imgui_panel.cpp
-  - src/render/renderer_ray_query.cpp
-  - shaders/raytracing/ray_query.slang
-  - CMakeLists.txt
+  - Courses/README.adoc:1-154
+  - Courses/opacity_micromap_builder.h:1-285
+  - Courses/opacity_micromap_builder.cpp:242-265, 347-450, 471-912
+  - Courses/omm_integration.h:1-114
+  - Courses/omm_integration.cpp:1-234
+  - Courses/omm_imgui_panel.cpp:1-237
+  - src/render/renderer_ray_query.cpp:395-421
+  - shaders/raytracing/ray_query.slang:19-19, 1005-1008, 1952-2431
+  - CMakeLists.txt:1-1186
 ---
 
 官方 SIGGRAPH 2026 课程覆盖了 Vulkan 的新扩展与最佳实践，其中就包括 **Opacity Micromaps（OMM）**。SimpleEngine 在 `Courses/` 目录下放了一个对应的课程模块，目标是把 OMM 接到已有的 Ray Query 阴影路径里。这个附录解释它要解决什么问题、三阶段构建怎么做、引擎接口如何预留，以及**一个必须诚实说明的接线现状**。
+
+> [!OPTIONAL] 当前状态：可选扩展，主线未接通
+> 当前主线只把 `Courses/` 下的 OMM C++ 源码编进构建：没有实例化 `OmmIntegration`、没有注册 micromap provider、没有填 `useOpacityMicromapShadows`，工程里也没有给 `ray_query.slang` 声明 `SPV_KHR_opacity_micromap` 执行模式。默认运行不会获得 OMM 加速，阴影仍走候选 alpha 测试。
 
 ## 问题：alpha-masked 几何让“任何命中”变贵
 
@@ -141,14 +144,24 @@ Renderer 侧已经预埋了对应的缝：
 - 但**没有在 `main.cpp`、`Engine` 或其他主循环代码中找到 `OmmIntegration` 的实例化与 `buildMicromaps` 调用**；`RegisterMicromapProvider` 也只有在 OmmIntegration 中调用；
 - `useOpacityMicromapShadows` 这个 GPU UBO 字段在 renderer 的当前填充代码中也没有被赋值（Ray Query UBO 的 offset 280 仍可能是填充槽）。
 
+shader 侧确实预留着一条 OMM 分支：`useOpacityMicromapShadows` 非 0 时把阴影射线 flags 从 `RAY_FLAG_FORCE_NON_OPAQUE` 换成强制 2-state 的 `0x0400`。但当前 CPU 不填这个字段，且没有给 ray query 声明 `SPV_KHR_opacity_micromap` 执行模式的构建步骤，所以默认运行不会走到这条路径：
+
+```slang title="shaders/raytracing/ray_query.slang（第 1005–1008 行，预留分支）"
+    const uint kForceOpacityMicromap2State = 0x0400u;
+    const uint shadowFlags = (ubo.useOpacityMicromapShadows != 0)
+        ? (RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | kForceOpacityMicromap2State)
+        : (RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_FORCE_NON_OPAQUE);
+```
+
 因此按当前源码直接运行，OMM 处于**“已编译、有接口、但默认未接电”**的状态：阴影仍然走候选循环里的 alpha 测试，不会自动获得 OMM 加速。模块 README 里“启动时默认启用、面板出现统计学”等描述描述的是模块自己的集成方案，不等于主线已经完成接线。除非你读到这行时仓库已更新，动手前请用以下命令核实：
 
 ```powershell
 # 1. 源码里是否有实例化/调用
-rg "OmmIntegration|buildMicromaps|RegisterMicromapProvider" src main.cpp
+Get-ChildItem src -Recurse -File | Select-String -Pattern "OmmIntegration|buildMicromaps|RegisterMicromapProvider"
+Select-String -Path main.cpp -Pattern "OmmIntegration|buildMicromaps"
 # 2. 运行时是否有 OMM 日志/面板
 # 3. 检查是否填充了 useOpacityMicromapShadows
-rg "useOpacityMicromapShadows" src
+Get-ChildItem src -Recurse -File | Select-String -Pattern "useOpacityMicromapShadows"
 ```
 
 > [!IMPORTANT] 如何把它真正接上（概念步骤）
@@ -163,7 +176,7 @@ rg "useOpacityMicromapShadows" src
 
 ## 设备与构建开关
 
-- **编译**：`ENABLE_COURSE_OPACITY_MICROMAPS` 默认 ON；源文件和课程 shader 编译随 `SimpleEngine` 目标进行。关闭它：`-DENABLE_COURSE_OPACITY_MICROMAPS=OFF`；
+- **编译**：`ENABLE_COURSE_OPACITY_MICROMAPS` 默认 ON；它只把 `Courses/` 下的 C++ 源文件编进 `SimpleEngine`。仓库目前没有 OMM 课程 shader，也没有给 Ray Query shader 添加 `SPV_KHR_opacity_micromap` 执行模式的编译步骤。关闭它：`-DENABLE_COURSE_OPACITY_MICROMAPS=OFF`；
 - **头文件**：需要带 micromap 类型的 Vulkan 头（较新的 Vulkan SDK；CMake 注释提到头文件 patch 351 / 1.4.351 或更高，过旧时会自动拉取匹配的 Vulkan-Headers）；
 - **运行时设备需求**（按模块 README）：
   - `VK_KHR_opacity_micromap` 或 `VK_EXT_opacity_micromap`；

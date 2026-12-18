@@ -24,7 +24,11 @@ for (const file of files) {
   const titleMatch = text.match(/^title:\s*(.+)$/m);
   const orderMatch = text.match(/^order:\s*(.+)$/m);
   const block = text.match(/^sources:\n((?:\s+-\s+.+\n?)+)/m);
-  const sources = block ? block[1].split('\n').filter(Boolean).map((l) => l.replace(/^\s+-\s+/, '').trim()) : [];
+  const rawSources = block ? block[1].split('\n').filter(Boolean).map((l) => l.replace(/^\s+-\s+/, '').trim()) : [];
+  const sources = rawSources.map((raw) => {
+    const m = /^(.*?):(\d[\d,\s-]*)$/.exec(raw);
+    return m ? { path: m[1], lines: m[2] } : { path: raw, lines: '' };
+  });
   chapters.push({
     file, title: titleMatch ? titleMatch[1].trim() : file, order: orderMatch ? Number(orderMatch[1]) : 999,
     sources, text,
@@ -33,10 +37,13 @@ for (const file of files) {
 chapters.sort((a, b) => a.order - b.order);
 
 for (const changed of args) {
-  const direct = chapters.filter((c) => c.sources.includes(changed));
+  const direct = chapters.filter((c) => c.sources.some((s) => s.path === changed));
   const prose = chapters.filter((c) => !c.sources.includes(changed) && c.text.includes(changed));
   console.log('\n' + changed);
   if (!direct.length && !prose.length) { console.log('  （没有任何章节引用这个路径）'); continue; }
-  for (const c of direct) console.log('  [源码坐标] ' + c.title + '  -> content/' + c.file);
+  for (const c of direct) {
+    const lines = c.sources.filter((s) => s.path === changed).map((s) => s.lines).filter(Boolean).join(' / ');
+    console.log('  [源码坐标] ' + c.title + (lines ? '  [' + lines + ']' : '') + '  -> content/' + c.file);
+  }
   for (const c of prose) console.log('  [正文提及] ' + c.title + '  -> content/' + c.file);
 }

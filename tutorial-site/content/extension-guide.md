@@ -7,16 +7,16 @@ summary: 把前 16 篇的知识落成可执行的“加功能”流程。按场�
 level: 实用
 tags: [扩展, 架构, 流程, 验收]
 sources:
-  - src/core/scene_descriptor.h
-  - src/core/simple_engine_config.h
-  - src/render/render_features.h
-  - src/render/renderer_core.cpp
-  - src/scene/pbr_overrides.h
-  - src/scene/model_loader.h
-  - src/scene/model_loader.cpp
-  - src/ui/editor_area_system.h
-  - src/core/engine.cpp
-  - src/renderer/postprocess/post_process_manager.cpp
+  - src/core/scene_descriptor.h:1-165
+  - src/core/simple_engine_config.h:1-179
+  - src/render/render_features.h:1-216
+  - src/render/renderer_core.cpp:487-543
+  - src/scene/pbr_overrides.h:1-398
+  - src/scene/model_loader.h:51-359
+  - src/scene/model_loader.cpp:578-1449
+  - src/ui/editor_area_system.h:1-298
+  - src/core/engine.cpp:3788-4585, 4942-5317, 5863-6046
+  - src/renderer/postprocess/post_process_manager.cpp:36-182, 329-362, 575-1042
 ---
 
 前面的章节解释“现在是怎么工作的”；这一篇回答“如果我要加东西，应该按什么顺序改”。SimpleEngine 的代码量大，但多数扩展都遵循同一组契约：**数据放在数据层，状态在帧边界改，GPU 数据经安全点上传，两条路径都验收。**
@@ -126,6 +126,63 @@ sources:
    - 验证层无布局/同步错误；交换链 resize 后资源重建不崩；
    - 切 Ray Query 时用正确的深度来源。
 
+
+下面的片段来自当前后处理链，新增 Pass 时可以照它的接口形状写：
+
+```cpp title="src/renderer/postprocess/post_process_manager.cpp（第 329–362 行：现有全屏 Pass 的创建）"
+void PostProcessManager::createPipelines()
+{
+    m_brightPass.create(
+        *m_device, "shaders/sw_modules/hdr_bloom/bright.spv", {*m_singleInputLayout},
+        vk::Format::eR16G16B16A16Sfloat, sizeof(float) * 4);
+    m_blurPass.create(
+        *m_device, "shaders/sw_modules/hdr_bloom/blur.spv", {*m_singleInputLayout},
+        vk::Format::eR16G16B16A16Sfloat, sizeof(float) * 5);
+    m_compositePass.create(
+        *m_device, "shaders/sw_modules/hdr_bloom/bloom_composite.spv", {*m_doubleInputLayout},
+        m_renderer->GetSwapChainImageFormat(), sizeof(float) * 6);
+    // SSAO uses the same colour+depth layout as DOF. Its push block is the eight
+    // scalars that describe the kernel plus the inverse (flipped) projection used
+    // to rebuild view-space positions (see shaders/sw_modules/ssao/ssao.slang).
+    // SSAO 复用与 DOF 相同的"颜色+深度"布局；push 块由 8 个标量加一张逆投影矩阵组成。
+    struct SsaoPush
+    {
+        float texelSizeX, texelSizeY, radiusWorld, bias;
+        float nearZ, farZ, linearize, intensity;
+        float _pad0, _pad1, _pad2, _pad3;
+        glm::mat4 invProj;
+    };
+    m_ssaoPass.create(
+        *m_device, "shaders/sw_modules/ssao/ssao.spv", {*m_colorDepthLayout},
+        vk::Format::eR16G16B16A16Sfloat, sizeof(SsaoPush));
+    // Denoise: (AO term, scene colour) -> HDR F. Four floats of push constants.
+    // 去噪：输入（遮蔽项, 场景颜色），push 常量四个 float。
+    m_ssaoBlurPass.create(
+        *m_device, "shaders/sw_modules/ssao/ssao_blur.spv", {*m_doubleInputLayout},
+        vk::Format::eR16G16B16A16Sfloat, sizeof(float) * 4);
+    m_dofPass.create(
+        *m_device, "shaders/sw_modules/dof/dof.spv", {*m_colorDepthLayout},
+        vk::Format::eR16G16B16A16Sfloat, sizeof(float) * 8);
+}
+```
+
+```slang title="shaders/sw_modules/hdr_bloom/bright.slang（第 47–61 行：一个最小的全屏 PSMain）"
+[shader("fragment")] float4 PSMain(VSOut i) : SV_TARGET
+{
+    float3 c = sceneColor.Sample(i.UV).rgb;
+    float  l = luminance(c);
+
+    // Soft knee around the threshold, canonical Unreal bloom approach.
+    // 阈值附近的软膝过渡（Unreal Bloom 的标准做法）。
+    float knee = pushConsts.threshold * pushConsts.softThreshold + 1e-5;
+    float soft = l - pushConsts.threshold + knee;
+    soft = clamp(soft, 0.0, 2.0 * knee);
+    soft = soft * soft / (4.0 * knee + 1e-5);
+    float contribution = max(soft, l - pushConsts.threshold) / max(l, 1e-5);
+
+    return float4(c * contribution, 1.0);
+}
+```
 ## 菜谱 6：新增一个 Ray Query 可见的动态几何/效果
 
 动态几何进入 Ray Query 需要“两条链 + 一个请求”：

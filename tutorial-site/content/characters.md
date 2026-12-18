@@ -7,16 +7,20 @@ summary: 一个角色不只是“会动的网格”。从 glTF 骨架、姿态�
 level: 深入
 tags: [角色, 蒙皮, 动画, Jolt, 布娃娃]
 sources:
-  - src/character/character_system.h
-  - src/character/character_system.cpp
-  - src/character/character_document.h
-  - src/character/character_view.h
-  - src/scene/animation_component.h
-  - src/scene/animation_component.cpp
-  - src/render/character_render.cpp
-  - shaders/character/skinning.comp.slang
-  - src/scene/skeleton.cpp
+  - src/character/character_system.h:76-1159
+  - src/character/character_system.cpp:3104-3216, 4085-4160, 4948-6642, 6799-7360, 7500-7525, 7677-8636
+  - src/character/character_document.h:1-176
+  - src/character/character_view.h:1-390
+  - src/scene/animation_component.h:1-366
+  - src/scene/animation_component.cpp:90-136
+  - src/render/character_render.cpp:464-611, 695-709
+  - shaders/character/skinning.comp.slang:1-158
+  - src/scene/skeleton.cpp:1-384
+  - src/scene/gltf_extras.cpp:187-263, 280-393
 ---
+
+> [!NOTE] 本篇的实现边界
+> 当前主线已接入骨架、姿态图、动画混合、morph、计算蒙皮、Jolt `CharacterVirtual`、布娃娃与相机接管；**程序化 IK / 落脚 / 注视只有扩展回调挂点，没有实现，也没有被主线注册**。
 
 角色管线是 SimpleEngine 里耦合最多的子系统之一：它同时读 glTF、驱动动画、向物理提交由自身顶点构成的碰撞凸包、在 GPU 上做形变、给光栅提供顶点缓冲、给 Ray Query 提供可 refit 的 BLAS，还要让第一/第三人称相机和编辑器面板保持一致。理解它的最好方式不是逐个文件读，而是记住**所有权分层**与**每帧的固定顺序**。
 
@@ -48,7 +52,7 @@ draw_editor_tab()     ImGui：只发 CharacterRequests，绝不直接改世界
 | 骨骼权重（`JOINTS_0 / WEIGHTS_0`） | 每个顶点的 4 个关节索引与权重 | 计算蒙皮 |
 | Morph targets | 每个目标的顶点位移 delta、权重通道 | 计算蒙皮（先 morph 再 skin） |
 | Animations | clip 的关键帧（节点 TRS 通道） | AnimationComponent |
-| `extras` | 碰撞代理、关节限位、布娃娃参数、IK 链等制作数据 | 物理/布娃娃/工具（读不到就禁用相应能力） |
+| `extras` | 碰撞代理、关节限位、布娃娃参数；旧工具链还可能写出 `footPlacement` / `lookAt` / `ikChains` 字段 | `gltf_extras.cpp` 会解析这些字段；碰撞与约束由 Jolt 布娃娃消费，程序化字段当前没有消费者 |
 
 > [!NOTE] glTF 的无索引图元
 > Fox.glb 的 primitive 没有 `indices`（三角形汤）。加载器旧版只在 `primitive.indices >= 0` 时才生成索引缓冲，导致索引为空、整个实体拿不到 GPU 资源，表现为“计算蒙皮没跑”。现在加载器会为无索引图元合成 `0..N-1` 的索引序列。诊断角色问题时，先确认网格真的有 GPU 索引/顶点缓冲。
@@ -59,7 +63,7 @@ draw_editor_tab()     ImGui：只发 CharacterRequests，绝不直接改世界
 
 1. **采样当前 clip**：对每个节点通道按时间插值 TRS，写入局部变换；
 2. **叠加可选 blend clip**：用于 walk ↔ run。两个 clip 使用**相同归一化相位**，所以脚落地相位保持对齐；这不同于 cross-fade（交叉淡化会改变相位关系）；
-3. **更新世界变换**：按 glTF 节点顺序做一次线性拓扑遍历，利用脏标记跳过未变化子树；IK/物理从链中间修改姿态时改用 `update_world_matrices_subtree()` 重新计算后代；
+3. **更新世界变换**：按 glTF 节点顺序做一次线性拓扑遍历，利用脏标记跳过未变化子树；如果未来接入的程序化回调从链中间修改姿态，需要用 `update_world_matrices_subtree()` 重新计算后代；
 4. **发布结果**：
    - 节点世界矩阵 → 实体 `TransformComponent`（或场景节点）；
    - morph 权重 → `MeshSkinData`；
@@ -75,7 +79,7 @@ palette[i] = inverse(meshWorld) * jointWorld[i] * inverseBindMatrix[i]
 为什么是 `inverse(meshWorld)`？因为计算着色器输出的是**网格空间**顶点，渲染时还要再乘实体模型矩阵；若把 mesh 世界变换烘进调色板，它会被应用两次。这是与朴素教程移植最容易产生差异的地方。
 
 > [!WHY] 为什么不让每个系统自己采样动画
-> 姿态图、蒙皮、IK、布娃娃、相机（第一人称取头骨位置）都需要同一份最终姿态。如果各自按时间重算，布娃娃交接和相机头部跟随会出现一帧延迟或来源不一致。现在由 AnimationComponent 发布一次，其余人只读；第一人称相机需要本帧的头部位置（来自骨骼或几何锚点），必须排在动画之后而不是读上一帧。
+> 姿态图、蒙皮、布娃娃和相机（第一人称取头骨位置）都需要同一份最终姿态；未来的程序化 IK 扩展也必须走同一份姿态图。如果各自按时间重算，布娃娃交接和相机头部跟随会出现一帧延迟或来源不一致。现在由 AnimationComponent 发布一次，其余人只读；第一人称相机需要本帧的头部位置（来自骨骼或几何锚点），必须排在动画之后而不是读上一帧。
 
 ## 动画状态由谁决定
 
@@ -128,6 +132,76 @@ cmd.dispatch(groups, 1, 1);
 3. **手性保留**：切线的 `w` 位照抄输入。
 4. **纯形变网格**：没有关节数据时 `apply_skinning = 0`，跳过蒙皮分支，防止零调色板把顶点压到原点。
 
+### shader：morph 与线性混合蒙皮
+
+下面是 `skinning.comp.slang` 的 `main` 函数节选（第 75–138 行）。它逐顶点执行两次计算：先从 morph target 累积位置，再做 4 关节线性混合蒙皮；纯 morph 网格会跳过蒙皮分支。
+
+```slang title="shaders/character/skinning.comp.slang（第 75–138 行）"
+[shader("compute")]
+[numthreads(64, 1, 1)]
+void main(uint3 dispatch_thread_id : SV_DispatchThreadID)
+{
+    const uint vertex_id = dispatch_thread_id.x;
+    if (vertex_id >= pc.vertex_count)
+    {
+        return;
+    }
+
+    InputVertex base = input_vertices[vertex_id];
+    float3 base_position = float3(base.p[0], base.p[1], base.p[2]);
+    float3 base_normal   = float3(base.n[0], base.n[1], base.n[2]);
+    float4 base_tangent  = float4(base.t[0], base.t[1], base.t[2], base.t[3]);
+
+    // ── Pass 1: weighted morph accumulation ───────────────────────────────
+    // Weights are applied additively on top of the rest position, exactly as the
+    // glTF spec defines: p = base + sum_i (weight_i * delta_i).
+    // 形变累积：权重叠加在静置位置之上，与 glTF 规范一致。
+    float3 morphed_position = base_position;
+    for (uint target = 0; target < pc.morph_active_count; ++target)
+    {
+        const float weight = pc.morph_weights[target >> 2u][target & 3u];
+        if (abs(weight) < 1e-5f)
+        {
+            continue;
+        }
+        const uint slot = target * pc.morph_target_count + vertex_id;
+        MorphDelta delta = morph_deltas[slot];
+        morphed_position += weight * float3(delta.d[0], delta.d[1], delta.d[2]);
+    }
+
+    // ── Pass 2: linear blend skinning ─────────────────────────────────────
+    // Only applied when the mesh actually carries joint data. Morph-only meshes
+    // (AnimatedMorphCube and friends) have no joints; multiplying them by the
+    // zeroed joint buffers would collapse them onto the origin.
+    // 仅在网格确实带关节数据时应用。纯形变网格（如 AnimatedMorphCube）没有关节，
+    // 用全零关节缓冲相乘会把它们压到原点。
+    float3 final_position = morphed_position;
+    float3 final_normal   = base_normal;
+    float3 final_tangent  = base_tangent.xyz;
+
+    if (pc.apply_skinning != 0u)
+    {
+        const uint4  indices = joint_indices[vertex_id];
+        const float4 weights = joint_weights[vertex_id];
+
+        const float4x4 skin_matrix =
+            weights.x * joint_matrices[indices.x] +
+            weights.y * joint_matrices[indices.y] +
+            weights.z * joint_matrices[indices.z] +
+            weights.w * joint_matrices[indices.w];
+
+        final_position = mul(skin_matrix, float4(morphed_position, 1.0)).xyz;
+
+        // Directions use the rotation-scale part only; translation must not
+        // rotate a normal. Character rigs rarely carry non-uniform joint scale,
+        // so the 3x3 block stands in for the full normal matrix.
+        // 方向量只取旋转-缩放部分：平移不能让法线转动。角色骨架极少有非均匀关节缩放，
+        // 因此直接用 3x3 块代替完整法线矩阵。
+        const float3x3 skin_rotation = float3x3(skin_matrix[0].xyz, skin_matrix[1].xyz, skin_matrix[2].xyz);
+        final_normal  = normalize(mul(skin_rotation, base_normal));
+        final_tangent = normalize(mul(skin_rotation, base_tangent.xyz));
+    }
+```
 这个“共享输出顶点缓冲”是两条渲染路径一致的支点：
 
 - 光栅：顶点输入绑定 `draw_vertex_buffer(mesh, fallback)`；
@@ -163,7 +237,7 @@ cmd.dispatch(groups, 1, 1);
 3. 若资产没有命名规范的起身剪辑，会走查找/降级并告警，而不是硬编码名字。
 
 > [!WARNING] 帧顺序错了会怎样
-> 文档里记录了两个经典症状：一帧延迟的姿态会让足部/物理校正对着上一帧的地面；调色板晚于骨架会让蒙皮“慢半拍”。正确的顺序是：`CharacterSystem::update`（物理、速度、碰撞体）→ `Entity::Update` / `AnimationComponent::Update`（采样、混合、程序化、发布）→ `late_update`（起身淡入等需要覆盖动画的混合）→ 相机跟随。任何把其中一步提前或挪后的修改都要重新审视这个顺序。
+> 文档里记录了两个经典症状：一帧延迟的姿态会让足部/物理校正对着上一帧的地面；调色板晚于骨架会让蒙皮“慢半拍”。正确的顺序是：`CharacterSystem::update`（物理、速度、碰撞体）→ `Entity::Update` / `AnimationComponent::Update`（采样、混合、可选的程序化回调、发布；程序化回调当前未接入）→ `late_update`（起身淡入等需要覆盖动画的混合）→ 相机跟随。任何把其中一步提前或挪后的修改都要重新审视这个顺序。
 
 ### 相机：角色拥有视角时的接管
 

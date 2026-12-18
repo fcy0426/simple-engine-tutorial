@@ -7,13 +7,13 @@ summary: 灯从哪里来、如何被分块，阴影为什么不再有“太阳�
 level: 进阶
 tags: [光照, 阴影, IBL, Forward+]
 sources:
-  - src/render/renderer.h
-  - src/render/renderer_rendering.cpp
-  - src/render/renderer_resources.cpp
-  - shaders/common/shadow_utils.slang
-  - shaders/common/lighting_utils.slang
-  - shaders/common/common_types.slang
-  - src/render/scene_environment.h
+  - src/render/renderer.h:120-287
+  - src/render/renderer_rendering.cpp:1830-1994
+  - src/render/renderer_resources.cpp:3335-3517, 3644-3892
+  - shaders/common/shadow_utils.slang:1-257
+  - shaders/common/lighting_utils.slang:1-119
+  - shaders/common/common_types.slang:1-343
+  - src/render/scene_environment.h:1-181
 ---
 
 光照在引擎里不是一个单独的“光照 Pass”，而是三条汇合的数据流：**逐帧灯光列表、统一阴影算法、环境探针**。它们在 Raster 与 Ray Query 中使用不同的执行方式，但输入必须是同一份。
@@ -85,6 +85,40 @@ struct ExtractedLight {
 - **点光/聚光**：按距离衰减，聚光再按内外锥做角度衰减；
 - **Emissive**：由光源记录的光色与强度参与，视觉上按点光/面光源近似处理。
 
+```slang title="shaders/common/lighting_utils.slang（第 89–119 行：accumulateLighting）"
+// Accumulate lighting contribution from a single light using GGX BRDF
+// Adds diffuse and specular contributions to the provided accumulators
+void accumulateLighting(
+    LightEvaluation lightEval,
+    float3 N,
+    float3 V,
+    float3 albedo,
+    float metallic,
+    float roughness,
+    float3 F0,
+    inout float3 diffuseLighting,
+    inout float3 specularLighting)
+{
+    if (!lightEval.valid) return;
+    
+    float3 H = normalize(V + lightEval.L);
+    float NdotV = max(dot(N, V), 0.0);
+    float NdotH = max(dot(N, H), 0.0);
+    float HdotV = max(dot(H, V), 0.0);
+    
+    // GGX microfacet BRDF
+    float D = DistributionGGX(NdotH, roughness);
+    float G = GeometrySmith(NdotV, lightEval.NdotL, roughness);
+    float3 F = FresnelSchlick(HdotV, F0);
+    
+    float3 spec = (D * G * F) / max(4.0 * NdotV * lightEval.NdotL, 0.0001);
+    float3 kD = (1.0 - F) * (1.0 - metallic);
+    
+    specularLighting += spec * lightEval.radiance * lightEval.NdotL;
+    diffuseLighting += (kD * albedo / PI) * lightEval.radiance * lightEval.NdotL;
+}
+```
+
 > [!WHY] 为什么太阳不应有专属阴影代码
 > 旧实现里太阳走 CSM + PCF，点光/聚光走另一套固定圆锥采样。结果是同一个“softness”滑杆让太阳和灯泡产生不同的半影，Raster 与 Ray Query 的阴影也无法逐像素对应。现在所有光源都由 `shadow_utils.slang` 统一采样，渲染路径只提供“如何查询 TLAS”这个最小接口。
 
@@ -92,7 +126,7 @@ struct ExtractedLight {
 
 阴影算法的唯一实现在 `shaders/common/shadow_utils.slang`。它定义了一个接口：
 
-```cpp title="shaders/common/shadow_utils.slang"
+```slang title="shaders/common/shadow_utils.slang"
 interface IShadowTracer {
     bool occluded(float3 origin, float3 direction, float tMin, float tMax);
 };
@@ -125,6 +159,20 @@ interface IShadowTracer {
 | `SHADOW_RAY_MASK` | 0x01 | 只让场景几何遮挡；环境/天空不参与 |
 
 `shadowFade` 是单独的压暗/提亮控制：正 fade 把可见度向 1 插值，负 fade 用幂函数加深阴影；受光面保持在 1。
+
+```slang title="shaders/common/shadow_utils.slang（第 247–257 行：阴影可见度）"
+float evaluateShadowVisibility<T : IShadowTracer>(T tracer, ShadowSample s)
+{
+    float lit = 0.0;
+    for (int i = 0; i < s.count; ++i)
+    {
+        const float2 o   = shadowDiskTap(i, s.count, s.rotation);
+        const float3 dir = normalize(s.L + (s.tangent * o.x + s.bitangent * o.y) * s.spread);
+        lit += tracer.occluded(s.origin, dir, SHADOW_RAY_EPS, s.tMax) ? 0.0 : 1.0;
+    }
+    return shadowApplyFade(lit / float(s.count), s.fade);
+}
+```
 
 ### 采样预算
 
@@ -186,6 +234,47 @@ HDR 探针自己的 mip 链来自盒式滤波，不能直接当“按粗糙度�
 - **漫反射**：`irradiance = envCube.SampleLevel(N, maxMip)`，乘 `kD * albedo`；系数包含 `(1 - metallic)` 的能量守恒；
 - **镜面**：反射向量按粗糙度在预过滤 mip 之间插值，再乘 `EnvBRDFApprox(F0, roughness, NdotV)`；
 - **解析天空回退**：若环境不是 HDR 或关闭了 IBL，则用解析天空函数计算环境辐照度与镜面近似，而不是读立方图。
+
+```slang title="shaders/geometry/pbr.slang（第 716–753 行：环境采样与 split-sum 合成）"
+        const float specMip = envRoughness * max(maxMip - 1.0, 0.0);
+        // A probe is a PHOTOGRAPH: its radiance is in whatever exposure it was
+        // taken at, so it is not comparable with the analytic sky below. Scaling it
+        // by the environment's intensity is what Unity ("Environment Lighting >
+        // Intensity") and Unreal (SkyLight / HDRI Backdrop intensity) do; without
+        // it an outdoor courtyard probe lights an interior several times brighter
+        // than the analytic sky does, and every surface reads as wet stone.
+        // 探针是**照片**：它的辐亮度取自拍摄时的曝光，与下面的解析天空不在同一量纲。
+        // 用环境强度缩放它，正是 Unity（"Environment Lighting > Intensity"）与
+        // Unreal（SkyLight / HDRI Backdrop intensity）的做法；不缩放的话，一张户外
+        // 庭院探针会把室内照得比解析天空亮好几倍，每个表面都读作"湿石头"。
+        const float envScale = max(ubo.envIntensity, 0.0);
+        irradiance   = envCube.SampleLevel(normalize(N), maxMip).rgb * envScale;
+        prefiltered  = envCube.SampleLevel(normalize(lerp(envReflectDir, N, envRoughness * envRoughness)), specMip).rgb * envScale;
+    }
+    else
+    {
+        // Analytic fallback (sky gradient + sun lobe).
+        // 解析天空回退（天空梯度 + 太阳 lobe）。
+        irradiance  = SkyRadiance(normalize(N + float3(0.0, 0.35, 0.0)), 1.0, keyDir, keyColor);
+        prefiltered = SkyRadiance(normalize(lerp(envReflectDir, N, envRoughness * envRoughness)), envRoughness, keyDir, keyColor);
+    }
+
+    float  NdotV  = max(dot(N, V), 0.0);
+    float3 Fenv   = FresnelSchlickRoughness(NdotV, F0, envRoughness);
+    float3 kD     = (1.0 - Fenv) * (1.0 - metallic);
+    // Karis' analytic approximation of the split-sum environment BRDF.
+    // The old "envBRDF = (1-rough, rough²)" was a placeholder: it never darkens at
+    // grazing angles and gets the rough/fresnel balance wrong, which is why metal
+    // read as either chrome or flat. This is the standard EnvBRDFApprox fit -- the
+    // idea of a BRDF LUT without the texture.
+    // Karis 的 split-sum 环境 BRDF 解析近似。旧的 (1-rough, rough²) 是占位公式：
+    // 掠射角不变暗、粗糙度与菲涅尔配比错误，所以金属要么像电镀要么发平。
+    // 这里换成 EnvBRDFApprox 标准拟合——与 BRDF LUT 同思路，但不需要贴图。
+    float3 envBRDF = EnvBRDFApprox(F0, envRoughness, NdotV);
+
+    float3 ambientDiffuse = kD * albedo * irradiance;
+    float3 ambientSpecular = prefiltered * envBRDF;
+```
 
 各向异性材质的弯曲反射、清漆的第二层环境反射、绒毛的环境边缘光都在第 5 篇里讲过；它们与主 IBL 使用同一个立方图，只是方向与 mip 不同。
 

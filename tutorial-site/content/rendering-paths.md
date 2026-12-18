@@ -7,12 +7,12 @@ summary: 同一帧只选一条路：光栅管线逐三角形绘制，Ray Query �
 level: 进阶
 tags: [Raster, RayQuery, Forward+]
 sources:
-  - src/render/renderer_rendering.cpp
-  - src/render/renderer_core.cpp
-  - src/render/render_features.h
-  - src/render/renderer_ray_query.cpp
-  - shaders/geometry/pbr.slang
-  - shaders/raytracing/ray_query.slang
+  - src/render/renderer_rendering.cpp:1830-1994
+  - src/render/renderer_core.cpp:487-593
+  - src/render/render_features.h:1-216
+  - src/render/renderer_ray_query.cpp:1-2746
+  - shaders/geometry/pbr.slang:232-863
+  - shaders/raytracing/ray_query.slang:19-19, 501-503, 1952-2431
 ---
 
 SimpleEngine 有两套渲染实现，但只有**一条世界**：同一批实体、同一组灯光、同一份材质、同一个编辑器。两条路径只是“把一个像素变成颜色和深度”的方法不同；在这之后，它们必须收敛到相同的颜色空间、相同的深度约定和相同的后处理链。
@@ -192,6 +192,13 @@ $env:SE_RENDER_MODE="rt"
 | `sw_deferred_pass` / `sw_oit_pass` | 实验性独立模块，不是当前 G-Buffer/OIT 实现（当前也没有 G-Buffer） |
 | `renderer/culling/gpu_driven_cull.*` | 通用 GPU 剔除/MDI 代码未被主渲染器调用；3DGS 只借用了其中提取视锥平面的辅助逻辑 |
 | `ENABLE_SW_IBL` 等宏 | 多来自早期扩展阶段，默认值不等于主线启用；实际生效开关以 `RenderFeatures` 为准 |
+| 平面反射 | `enablePlanarReflections` 默认 false；有 `SetPlanarReflectionsEnabled()` / `TogglePlanarReflections()`，但当前没有 UI 或快捷键调用 |
+| 3D Gaussian Splatting | 有 `LoadGaussianSplat()` 实现，但当前主循环/编辑器没有调用入口 |
+| OMM 课程模块 | 所有源码可编译，但没有在主循环实例化，也没有填充 shader 的 OMM 开关 |
+| Ray Query TAA | `ray_query.slang` 有代码，但 CPU 侧 UBO 写死 `taaEnabled = 0` |
+
+> [!SOURCE] 着色器算法在哪里
+> 本章讲两条路径的边界与共享数据，不重复抄写完整 shader。光栅入口在 `shaders/geometry/pbr.slang`（`PSMain` / `GlassPSMain`），光追入口在 `shaders/raytracing/ray_query.slang`（计算着色器 `main`）；共用的光照、阴影、材质算法见第 5–9 篇，后处理链见第 8 篇。每一项源码坐标末尾也给出了行号区间。
 
 > [!DANGER] 不要被文件名骗了
 > 判断某个功能是否在主线，方法只有一个：**从 `Renderer::Render()` 里搜它是否被调用**；如果它是开关，再看它是否从 `RenderFeatures` 同步到实际 shader/UBO。只看文件名或 `simple_engine_config.h` 的 `#define` 很容易做出错误结论。

@@ -7,14 +7,14 @@ summary: 一块表面怎样从 glTF 的 JSON 变成 GPU 常量、纹理采样和
 level: 进阶
 tags: [PBR, glTF, 材质, 描述符]
 sources:
-  - src/scene/model_loader.h
-  - src/scene/model_loader.cpp
-  - src/scene/pbr_overrides.h
-  - shaders/common/common_types.slang
-  - shaders/common/pbr_utils.slang
-  - shaders/geometry/pbr.slang
-  - src/render/renderer_rendering.cpp
-  - src/render/renderer_ray_query.cpp
+  - src/scene/model_loader.h:51-359
+  - src/scene/model_loader.cpp:578-1449
+  - src/scene/pbr_overrides.h:1-398
+  - shaders/common/common_types.slang:1-343
+  - shaders/common/pbr_utils.slang:1-199
+  - shaders/geometry/pbr.slang:36-44, 266-338, 405-415, 562-626
+  - src/render/renderer_rendering.cpp:1214-1506, 1689-1820
+  - src/render/renderer_ray_query.cpp:2640-2746
 ---
 
 材质是渲染器里最容易“看起来很多、实际很乱”的部分：glTF 规范、扩展、资产默认值、编辑器覆写、光栅描述符集、光追材质表、push constant 限制、纹理热替换……每个环节都在改同一块表面的数据。这一篇只抓主线：**一份数据如何被解析、覆写、打包，最后在两套 shader 里得到一致的公式。**
@@ -165,35 +165,63 @@ static_assert(sizeof(MaterialProperties) == 128);
 
 ### 1. 采样与工作流
 
-```cpp title="pbr.slang：金属度/粗糙度与 Spec-Gloss"
-float4 baseColor = (material.baseColorTextureSet < 0)
-    ? material.baseColorFactor
-    : baseColorMap.Sample(uv) * material.baseColorFactor;
+```slang title="shaders/geometry/pbr.slang（第 301–338 行：baseColor / MR / Spec-Gloss）"
+    float4 baseColor = (material.baseColorTextureSet < 0) ? material.baseColorFactor : baseColorMap.Sample(uv) * material.baseColorFactor;
 
-float metallic  = saturate(material.metallicFactor);
-float roughness = clamp(material.roughnessFactor, 0.04, 1.0);
+    float metallic = saturate(material.metallicFactor);
+    float roughness = clamp(material.roughnessFactor, 0.04, 1.0);
 
-float4 texel = metallicRoughnessMap.Sample(uvMR);
-if (material.useSpecGlossWorkflow != 0) {
-    specGlossF0 = saturate(texel.rgb);
-    roughness   = clamp(1.0 - texel.a * material.glossinessFactor, 0.04, 1.0);
-} else {
-    metallic  = saturate(metallic * texel.b);
-    roughness = clamp(roughness * texel.g, 0.04, 1.0);
-}
+    // ── Metallic-roughness / spec-gloss texture (binding 2) ─────────────────
+    // glTF packs roughness in G and metallic in B, and the material factors
+    // MULTIPLY the texel. This binding was declared but never sampled, so every
+    // asset's MR map was ignored on the raster path: a metal panel rendered as
+    // uniform as its flat factor said, no matter what the artist painted into it.
+    // Spec-gloss assets use the same texel differently -- RGB is the specular
+    // colour, A the glossiness -- and are handled in the same branch, because
+    // that workflow selects this very binding for its texture.
+    // ── 金属-粗糙 / 规格-光泽贴图（绑定 2）──
+    // glTF 把粗糙度放在 G、金属度放在 B，材质的系数与纹素相乘。这个绑定此前**声明了却从没
+    // 采样过**，因此光栅路径上每个资产的 MR 贴图都被忽略：一块金属板渲染得和它的扁平系数
+    // 一样均匀，与美术画进去的东西无关。规格-光泽资产用同一个纹素表达别的含义——RGB 是镜面
+    // 颜色、A 是光泽度——在同一个分支里处理，因为该工作流选中的正是这个绑定。
+    float3 specGlossF0 = float3(1.0);
+    if (material.physicalDescriptorTextureSet >= 0)
+    {
+        const float4 texel = metallicRoughnessMap.Sample(uvMR);
+        if (material.useSpecGlossWorkflow != 0)
+        {
+            // Spec-gloss: F0 IS the texel colour (no 0.04 factor -- that is the
+            // metal-roughness convention, and mixing the two is what used to turn
+            // these materials matte when the colour was folded in).
+            // 规格-光泽：F0 **就是**纹素颜色（不乘 0.04——那是金属-粗糙的约定；混用两种
+            // 约定正是以前把颜色乘进去后这些材质变哑的原因）。
+            specGlossF0 = saturate(texel.rgb);
+            roughness   = clamp(1.0 - texel.a * material.glossinessFactor, 0.04, 1.0);
+        }
+        else
+        {
+            metallic  = saturate(metallic * texel.b);
+            roughness = clamp(roughness * texel.g, 0.04, 1.0);
+        }
+    }
 ```
 
 两套工作流互斥，但共用同一个纹理绑定。注意 metallic-roughness 里 **G 是粗糙度、B 是金属度**；这是 glTF 的约定，和随便找一张 ORM 贴图时的通道顺序容易混淆。
 
 ### 2. F0、金属与电介质
 
-```cpp title="pbr.slang：F0 的三条来源"
-float3 dielectricF0 = (material.useSpecGlossWorkflow != 0)
-    ? saturate(specGlossF0 * material.specularFactor)
-    : saturate(material.specularFactor);
-
-float3 metalF0 = saturate(baseColor.rgb * material.metalSpecular);
-float3 F0 = lerp(dielectricF0, metalF0, metallic);
+```slang title="shaders/geometry/pbr.slang（第 405–415 行：F0）"
+    float3 dielectricF0 = (material.useSpecGlossWorkflow != 0)
+                              ? saturate(specGlossF0 * material.specularFactor)
+                              : saturate(float3(0.04, 0.04, 0.04) * material.specularFactor);
+    // A metal's F0 IS its base colour, so the dielectric factor above can never
+    // reach it -- which is why "Specular" looked dead the moment a stone had its
+    // metallic set to 1. Metals get their own scale; both default to 1, so nothing
+    // changes until someone turns one of them.
+    // 金属的 F0 就是基色，上面那个电介质系数永远够不到它——"石头金属度设成 1 之后
+    // Specular 就死了"正是这个原因。金属有自己的缩放；两者默认都是 1，没人动之前画面不变。
+    float3 metalF0 = saturate(baseColor.rgb * material.metalSpecular);
+    float3 F0 = lerp(dielectricF0, metalF0, metallic);
 ```
 
 - 电介质的 F0 约为 0.04，再乘 `KHR_materials_specular` 的强度与色调；
@@ -216,22 +244,42 @@ float3 F0 = lerp(dielectricF0, metalF0, metallic);
 
 height 绑定启用且 `matUvRot2.z > 0` 时，在采样 base/normal/MR 之前先沿视线偏移 UV：
 
-```cpp title="pbr.slang（POM 核心）"
-const int steps = 16;
-float2 maxShift = (Vt.xy / max(abs(Vt.z), 0.20)) * (parallaxDepth * 4.0);
-float2 delta = maxShift / float(steps);
-float2 cur = uv;
-float layer = heightMap.Sample(cur).r;
-float depth = 0.0;
-for (int i = 0; i < steps; ++i) {
-    float layerDepth = 1.0 - depth;
-    if (layer >= layerDepth) break;
-    depth += 1.0 / float(steps);
-    cur += delta;
-    layer = heightMap.Sample(cur).r;
-    if (depth >= 1.0) break;
-}
-uv += (cur - uv); // 并同步偏移 uvN / uvMR / uvO / uvE
+```slang title="shaders/geometry/pbr.slang（第 266–300 行：POM）"
+    const float parallaxDepth = max(ubo.matUvRot2.z, 0.0);
+    if (parallaxDepth > 0.0)
+    {
+        const float3 Ng = normalize(input.Normal);
+        const float3 Tg = normalize(input.Tangent.xyz - Ng * dot(Ng, input.Tangent.xyz));
+        const float3 Bg = cross(Ng, Tg) * (input.Tangent.w >= 0.0 ? 1.0 : -1.0);
+        const float3 Vg = normalize(ubo.camPos.xyz - input.WorldPos);
+        const float3 Vt = float3(dot(Vg, Tg), dot(Vg, Bg), dot(Vg, Ng));
+
+        // Offset-limiting: the shift is bounded by the depth, so a grazing view
+        // cannot walk the lookup off the texture.
+        // 偏移限制：位移以深度为上限，掠射视角不会把采样点带出贴图。
+        const int   steps    = 16;
+        float2      maxShift = (Vt.xy / max(abs(Vt.z), 0.20)) * (parallaxDepth * 4.0);
+        maxShift             = float2(-maxShift.x, maxShift.y);   // V axis is flipped V 轴翻转
+        float2 delta         = maxShift / float(steps);
+        float2 cur           = uv;
+        float  layer         = heightMap.Sample(cur).r;
+        float  depth         = 0.0;
+        for (int i = 0; i < steps; ++i)
+        {
+            float layerDepth = 1.0 - depth;
+            if (layer >= layerDepth) { break; }
+            depth += 1.0 / float(steps);
+            cur += delta;
+            layer = heightMap.Sample(cur).r;
+            if (depth >= 1.0) { break; }
+        }
+        const float2 parallaxOffset = cur - uv;
+        uv   += parallaxOffset;
+        uvN  += parallaxOffset;
+        uvMR += parallaxOffset;
+        uvO  += parallaxOffset;
+        uvE  += parallaxOffset;
+    }
 ```
 
 几个设计细节：
@@ -254,6 +302,74 @@ uv += (cur - uv); // 并同步偏移 uvN / uvMR / uvO / uvE
 | 虹彩 | 薄膜干涉色调乘到 F0，随视角/厚度变化 | `iridescenceFactor > 0` |
 
 在环境光部分，代码用 Karis 的 `EnvBRDFApprox` 解析拟合替代预计算 BRDF LUT：它直接返回 `F0 * A + B`，只需两个解析式。环境立方图的 mip 布局则是：前 `maxMip` 个 mip 按粗糙度做 GGX 预过滤，最后一个 mip 是余弦卷积得到的辐照度。反射方向在两者之间按粗糙度插值，产生从镜面到漫反射的连续过渡。
+
+```slang title="shaders/geometry/pbr.slang（第 562–626 行：各向异性、清漆、绒毛的直接光）"
+        if (useAniso)
+        {
+            // ── Anisotropic specular (brushed metal, hair, satin) ───────────
+            // The isotropic lobe assumes the microfacets are statistically round;
+            // a brushed surface has them stretched along one direction, so the
+            // highlight becomes a streak that follows the tangent. Same BRDF, two
+            // roughnesses instead of one.
+            // ── 各向异性高光（拉丝金属、头发、缎面）──
+            // 各向同性波瓣假设微表面在统计上是圆的；拉丝表面把微表面沿一个方向拉长，
+            // 高光因此变成沿切线方向的一条光带。同一个 BRDF，用两个粗糙度而不是一个。
+            const float3 H      = normalize(V + le.L);
+            const float  NdotVc = max(dot(N, V), 0.0);
+            const float  NdotH  = saturate(dot(N, H));
+            const float  HdotV  = saturate(dot(H, V));
+            const float  Dc     = D_GGXAniso(NdotH, dot(anisoT, H), dot(anisoB, H), atAniso, abAniso);
+            const float  Vc     = V_GGXAniso(NdotVc, le.NdotL, dot(anisoT, V), dot(anisoB, V),
+                                             dot(anisoT, le.L), dot(anisoB, le.L), atAniso, abAniso);
+            const float3 F      = FresnelSchlick(HdotV, F0);
+            specularLighting += Dc * Vc * F * le.radiance * le.NdotL;
+            const float3 kD     = (1.0 - F) * (1.0 - metallic);
+            diffuseLighting  += kD * albedo / PI * le.radiance * le.NdotL;
+        }
+        else
+        {
+            accumulateLighting(le, N, V, albedo, metallic, roughness, F0,
+                               diffuseLighting, specularLighting);
+        }
+
+        if (!le.valid) { continue; }
+
+        // ── Clearcoat: a second, smoother specular layer on top ─────────────
+        // Own GGX lobe with its own roughness and a fixed 0.04 dielectric F0,
+        // scaled by the coat weight. This is what makes lacquer read as a
+        // separate skin over the pigment instead of "shinier paint".
+        // ── 清漆：叠在上面的一层更光滑的高光 ──
+        // 自带 GGX 波瓣、自带的粗糙度，以及固定的 0.04 电介质 F0，再乘清漆权重。
+        // 正是这一点让车漆读作颜料之上的一层独立表皮，而不是"更亮的漆"。
+        if (coatFactor > 0.0)
+        {
+            const float3 H     = normalize(V + le.L);
+            const float  NdotH = saturate(dot(N, H));
+            const float  HdotV = saturate(dot(H, V));
+            const float  NdotVc = max(dot(N, V), 0.0);
+            const float  Dc    = DistributionGGX(NdotH, coatRoughness);
+            const float  Gc    = GeometrySmith(NdotVc, le.NdotL, coatRoughness);
+            const float  Fc    = 0.04 + 0.96 * pow(1.0 - HdotV, 5.0);
+            const float  spec  = (Dc * Gc * Fc) / max(4.0 * NdotVc * le.NdotL, 0.0001);
+            coatLighting += spec * le.radiance * le.NdotL * coatFactor;
+        }
+
+        // ── Sheen: the grazing-angle glow of cloth ──────────────────────────
+        // Charlie NDF + the Estevez-Kulla visibility term. Velvet and felt are
+        // defined by this rim; without it they render as flat painted plastic.
+        // ── 光泽：织物在掠射角上的那层辉光 ──
+        // Charlie NDF + Estevez-Kulla 可见性项。丝绒与毛毡的质感就是这圈边缘光定义的；
+        // 少了它，它们看起来只是涂了漆的塑料。
+        if (hasSheen)
+        {
+            const float3 H      = normalize(V + le.L);
+            const float  NdotH  = saturate(dot(N, H));
+            const float  NdotVc = max(dot(N, V), 0.0);
+            const float  Ds     = CharlieD(NdotH, sheenRough);
+            const float  vis    = 1.0 / max(4.0 * (le.NdotL + NdotVc - le.NdotL * NdotVc), 0.0001);
+            sheenLighting += sheenColor * Ds * vis * le.radiance * le.NdotL;
+        }
+```
 
 <!-- raw -->
 <div class="lab-card" data-lab="ggx">

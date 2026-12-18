@@ -7,14 +7,14 @@ summary: 六个 RGBA16F 中间目标如何被 SSAO、DOF、运动模糊、Bloom 
 level: 进阶
 tags: [后处理, HDR, Bloom, DOF, 色调映射]
 sources:
-  - src/renderer/postprocess/post_process_manager.h
-  - src/renderer/postprocess/post_process_manager.cpp
-  - shaders/sw_modules/hdr_bloom/bright.slang
-  - shaders/sw_modules/hdr_bloom/blur.slang
-  - shaders/sw_modules/hdr_bloom/bloom_composite.slang
-  - shaders/sw_modules/dof/dof.slang
-  - shaders/sw_modules/motion_blur/motion_blur.slang
-  - src/render/render_features.h
+  - src/renderer/postprocess/post_process_manager.h:1-259
+  - src/renderer/postprocess/post_process_manager.cpp:36-182, 329-362, 575-1042
+  - shaders/sw_modules/hdr_bloom/bright.slang:1-61
+  - shaders/sw_modules/hdr_bloom/blur.slang:1-58
+  - shaders/sw_modules/hdr_bloom/bloom_composite.slang:1-154
+  - shaders/sw_modules/dof/dof.slang:1-152
+  - shaders/sw_modules/motion_blur/motion_blur.slang:1-171
+  - src/render/render_features.h:1-216
 ---
 
 场景渲染输出的是**线性 HDR 颜色**：一个白色灯泡的亮度可以是 50，阴影里是 0.01。显示器只能显示 0–1 的 sRGB 值，因此在最终写入交换链前，必须有人做“曝光 + 色调映射 + gamma/sRGB 编码”。SimpleEngine 把这套工作交给两条渲染路径共用的 `PostProcessManager`。
@@ -45,7 +45,7 @@ PostProcessManager 的输入和输出很清晰：
 2. 在 `render()` 里用 **dynamic rendering** 绑定目标 view、设置 viewport/scissor；
 3. 调用 `cmd.draw(3, 1, 0, 0)` —— 顶点坐标和 UV 都由 `SV_VertexID` 在 vertex shader 中生成：
 
-```cpp title="所有全屏 pass 共用的顶点生成"
+```slang title="所有全屏 pass 共用的顶点生成"
 float2 pos = float2((vid == 2) ? 3.0 : -1.0,
                     (vid == 1) ? 3.0 : -1.0);
 float2 uv  = float2((vid == 2) ? 2.0 : 0.0,
@@ -130,7 +130,7 @@ float2 uv  = float2((vid == 2) ? 2.0 : 0.0,
 
 DOF shader 的逻辑：
 
-```cpp title="dof.slang：弥散圆"
+```slang title="dof.slang：弥散圆"
 float computeCoC(float depth, float focus, float range) {
     float coc = (depth - focus) / max(range, 0.001);
     return clamp(coc, -1.0, 1.0);
@@ -149,7 +149,7 @@ float computeCoC(float depth, float focus, float range) {
 
 SimpleEngine 没有物体速度缓冲（object velocity buffer），唯一的运动源估计是**相机**：用上一帧的 view-projection 和当前帧的逆 view-projection，对每个像素做重投影，得到屏幕空间二维速度，然后沿该方向采样。
 
-```cpp title="motion_blur.slang 的核心思路"
+```slang title="motion_blur.slang 的核心思路"
 float4 prevClip = mul(params.prevViewProj, float4(world, 1.0));
 float2 prevUv = prevClip.xy / prevClip.w * 0.5 + 0.5;
 float2 velocity = (input.uv - prevUv) * params.blurStrength;
@@ -167,7 +167,7 @@ float2 velocity = (input.uv - prevUv) * params.blurStrength;
 
 `bright.slang` 使用 Rec.709 亮度权重（0.2126, 0.7152, 0.0722），在阈值附近做 Unreal 风格的 soft knee：
 
-```cpp
+```slang
 float knee = threshold * softThreshold + 1e-5;
 float soft = l - threshold + knee;
 soft = clamp(soft, 0.0, 2.0 * knee);
@@ -180,6 +180,29 @@ float contribution = max(soft, l - threshold) / max(l, 1e-5);
 ### 可分离高斯模糊
 
 `blur.slang` 是一个 9-tap 中间对称高斯（5 个权重：0.227027、0.1945946、0.1216216、0.054054、0.016216），通过 push constant 的 `direction` 做水平或竖直一趟。每一轮迭代包含两趟，目标在 hdr[0] 与 hdr[1] 之间乒乓；下一次水平模糊前先把源图转成 `SHADER_READ_ONLY`，目标转成 `COLOR_ATTACHMENT`，保证同步正确。
+
+```slang title="shaders/sw_modules/hdr_bloom/blur.slang（第 39–58 行：9-tap 可分离高斯）"
+[shader("fragment")] float4 PSMain(VSOut i) : SV_TARGET
+{
+    float2 dir = (pushConsts.direction == 0) ?
+                     float2(pushConsts.texelSize.x, 0.0) :
+                     float2(0.0, pushConsts.texelSize.y);
+    dir *= pushConsts.spread;
+
+    float w[5] = {
+        0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216
+    };
+
+    float3 result = inputImage.Sample(i.UV).rgb * w[0];
+    for (int t = 1; t < 5; ++t)
+    {
+        float2 offset = dir * float(t);
+        result += inputImage.Sample(i.UV + offset).rgb * w[t];
+        result += inputImage.Sample(i.UV - offset).rgb * w[t];
+    }
+    return float4(result, 1.0);
+}
+```
 
 `bloomIterations`（默认 4）与 `bloomSpread` 控制扩散范围和成本。它们都是 `RenderFeatures` 的字段，由 ImGui 面板直接编辑。
 
@@ -211,7 +234,68 @@ FXAA 在每个像素上读取 3×3 邻域的 luma：
 
 阈值被刻意调低（`range < max(0.01, lMax * 0.05)` 直接跳过），否则在 HDR 输入上常规阈值会跳过几乎所有边缘，看起来“FXAA 勾了没效果”。FXAA 是**无历史**的，所以不会拖影、不会闪烁；代价是质量低于正确实现的 TAA。它放在最终合成内部，是为了同时覆盖 Raster 与 Ray Query——任何只改 3D 场景的 AA 都无法修饰 UI 或后处理边缘。
 
-> [!NOTE] Ray Query 里的 TAA resolve 目前没有启用
+```slang title="shaders/sw_modules/hdr_bloom/bloom_composite.slang（第 98–115 行：FXAA 边缘判定与混合）"
+    const float lMin  = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
+    const float lMax  = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+    const float range = lMax - lMin;
+    if (range < max(0.01, lMax * 0.05))
+    {
+        return center;
+    }
+
+    const float  edgeV = abs(lN + lS - 2.0 * lM);
+    const float  edgeH = abs(lW + lE - 2.0 * lM);
+    const float2 dir   = (edgeH >= edgeV) ? float2(texel.x, 0.0) : float2(0.0, texel.y);
+
+    const float3 cA = sceneColor.Sample(uv - dir * 1.5).rgb;
+    const float3 cB = sceneColor.Sample(uv + dir * 1.5).rgb;
+    const float  lA = Luma(cA);
+    const float  lB = Luma(cB);
+    const float  blend = saturate(1.0 - abs(lM - 0.5 * (lA + lB)) / max(range, 1e-5));
+    return lerp(center, (cA + cB) * 0.5, 0.75 * blend);
+```
+
+```slang title="shaders/sw_modules/hdr_bloom/bloom_composite.slang（第 118–154 行：最终合成 PSMain）"
+[shader("fragment")] float4 PSMain(VSOut i) : SV_TARGET
+{
+    float3 scene = sceneColor.Sample(i.UV).rgb;
+    if (pushConsts.fxaaEnabled > 0.5)
+    {
+        scene = ApplyFXAA(i.UV, scene);
+    }
+    float3 bloom = bloomColor.Sample(i.UV).rgb;
+
+    // Add bloom, then apply exposure.
+    // 叠加 Bloom，再应用曝光。
+    float3 color = scene + bloom * pushConsts.bloomIntensity;
+    color *= pushConsts.exposure;
+
+    // Select the tone mapping operator.
+    // 选择色调映射算子。
+    if (pushConsts.tonemapOp == 0)
+        color = acesTonemap(color);
+    else if (pushConsts.tonemapOp == 1)
+        color = reinhardTonemap(color);
+    else
+        color = uncharted2Tonemap(color);
+    if (pushConsts.tonemapOp == 2)
+    {
+        float3 w = uncharted2Tonemap(float3(11.2, 11.2, 11.2));
+        color = color / max(w, float3(1e-6, 1e-6, 1e-6));
+    }
+
+    // When the attachment is SRGB the hardware encodes at store, otherwise gamma.
+    // 附件为 SRGB 时硬件在写入时编码，否则手动 gamma。
+    if (pushConsts.outputIsSRGB == 0)
+        color = pow(max(color, 0.0), float3(1.0 / 2.2));
+    else
+        color = saturate(color);
+
+    return float4(color, 1.0);
+}
+```
+
+> [!OPTIONAL] Ray Query 里的 TAA resolve 目前没有启用
 > Ray Query 主 shader 内有亚像素抖动、历史重投影、用历史 alpha 存深度做去遮挡判断的 TAA resolve 代码，但渲染器在填充 Ray Query UBO 时写死了 `ubo.taaEnabled = 0`、`taaBlend = 0`、`taaHistoryValid = 0`，也没有对应的 UI 开关。这是一条保留但未接入的路径，不要把它算进当前画面质量。实际生效的抗锯齿是两条路径共享的最终合成 FXAA。
 
 ## 布局与同步：看似琐碎但最容易崩

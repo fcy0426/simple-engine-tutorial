@@ -7,17 +7,17 @@ summary: 工程就是一个目录，资产根有确定的搜索顺序；导入�
 level: 进阶
 tags: [编辑器, 工程, 存档, 脚本, 资产]
 sources:
-  - src/editor/asset_registry.cpp
-  - src/editor/project.cpp
-  - src/editor/asset_import.h
-  - src/editor/asset_import.cpp
-  - src/editor/asset_browser_panel.cpp
-  - src/core/engine.cpp
-  - src/ui/imgui_system.cpp
-  - src/script/script_runtime.h
-  - src/script/script_runtime.cpp
-  - src/script/script_loader.cpp
-  - src/script/script_plugin.h
+  - src/editor/asset_registry.cpp:1-289
+  - src/editor/project.cpp:232-458, 517-578
+  - src/editor/asset_import.h:1-207
+  - src/editor/asset_import.cpp:1-348
+  - src/editor/asset_browser_panel.cpp:1-299
+  - src/core/engine.cpp:226-250, 769-836, 3788-4678, 5551-5562
+  - src/ui/imgui_system.cpp:172-175, 2687-2802
+  - src/script/script_runtime.h:1-193
+  - src/script/script_runtime.cpp:310-353, 661-710
+  - src/script/script_loader.cpp:1-272
+  - src/script/script_plugin.h:1-46
 ---
 
 这一篇把“引擎内部”接到“做内容的人”这一侧：工程如何被找到、资源如何进入场景、修改何时落盘、以及为什么游戏逻辑可以是 JSON 而不是散落在 C++ 里的 `if (state == ...)`。

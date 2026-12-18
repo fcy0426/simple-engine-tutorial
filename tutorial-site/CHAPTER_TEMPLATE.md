@@ -6,9 +6,9 @@ part: 工程                 # 侧栏分组：开始 / 渲染 / 系统 / 工程 
 summary: 用一两句话说明这篇解决什么问题，会显示在首页卡片和搜索结果。
 level: 进阶                # 入门 / 基础 / 进阶 / 深入 / 实用，可留空
 tags: [关键词, 关键词]
-sources:                   # 本章依据的仓库文件；末尾会自动生成“本章源码坐标”
-  - src/render/renderer_rendering.cpp
-  - shaders/geometry/pbr.slang
+sources:                   # 本章依据的仓库文件：路径:起-止（必须带行号）
+  - src/render/renderer_rendering.cpp:1214-1506, 1689-1820
+  - shaders/geometry/pbr.slang:301-338
 ---
 
 导语：先告诉读者这篇要解决什么问题，以及读完能带走什么。不要重复目录式的“本文将介绍……”。
@@ -21,6 +21,8 @@ sources:                   # 本章依据的仓库文件；末尾会自动生成
 > 用 `WHY / DANGER / NOTE / TIP / IMPORTANT / WARNING` 提示框记录“为什么这样设计”和踩过的坑。
 
 ### 代码片段
+
+> 着色器代码用 `slang` 语言标记；引用自源码的片段尽量在 title 中写 `路径（第 x–y 行）`。
 
 ```cpp title="可选标题"
 // 只贴最能说明问题的片段，路径以实际仓库为准

@@ -127,14 +127,22 @@ summary: 一句话摘要，用于首页卡片、搜索结果与 meta description
 level: 进阶
 tags: [PBR, glTF, 材质]
 home: true                # 仅项目导览可用
-sources:                  # 章节末尾的“本章源码坐标”
-  - shaders/geometry/pbr.slang
+sources:                  # 章节末尾的“本章源码坐标”：路径:行号区间（必须带）
+  - shaders/geometry/pbr.slang:301-338
+  - src/render/renderer_rendering.cpp:1214-1506, 1689-1820
 ---
 ```
 
+### 源码坐标与行号
+
+- `sources` 的每一项使用 `仓库相对路径:起-止`；多个不相邻区间用逗号分隔，例如 `src/render/renderer_rendering.cpp:1214-1506, 1689-1820`。
+- 行号对应当前工作区的源码快照；`check.mjs` 会检查每项都带行号、区间不越界。
+- 章节正文引用的源码片段如果做了节选或简化，应明确标注（如“节选”/“示意”）；不要把未实现/未接线的功能写成实际代码，改用 `> [!OPTIONAL]` 说明它是可选扩展。
+- 新增源文件引用时，先确保文件确实存在，再填入相关行号。
+
 ### 支持的 Markdown 约定
 
-- 标题 `## / ###` 自动生成锚点和右侧 TOC；
+- 标题 `## / ###` 自动生成锚点和右侧 TOC；左侧导航会读取每章的 `##` 标题，生成可折叠的二级“小节”（带 `05.1` 这样的子编号），无需手写导航；
 - 行内代码直接使用 Markdown 反引号即可；
 - 代码块使用三个反引号，`` ```cpp title="optional" `` 中的 title 会显示为代码块标题；
 - 提示框：
@@ -144,7 +152,8 @@ sources:                  # 章节末尾的“本章源码坐标”
   > 正文，支持 Markdown 和列表。
   ```
 
-  类型：`NOTE / INFO / TIP / IMPORTANT / WARNING / DANGER / WHY / SOURCE / OFFICIAL / LAB`；
+  类型：`NOTE / INFO / TIP / IMPORTANT / WARNING / DANGER / WHY / SOURCE / OFFICIAL / LAB / OPTIONAL`；
+  `OPTIONAL` 用于标注“代码/接口存在但主线未启用或未接线”的可选扩展。
 - 表格、有序/无序列表、引用、分隔线、代码块 ```language title="optional"``` 均支持；
 - 需要原样输出的 HTML（互动实验、SVG 装饰、首页英雄区）放在：
 
@@ -156,13 +165,22 @@ sources:                  # 章节末尾的“本章源码坐标”
 
 - 首页的章节卡片由生成器注入：在导览页放 `<!-- chapter-cards -->` 并使用 `raw` 包裹；
 - 站内链接直接写 `.md`（例如 `[材质](materials.md)`），构建时会重写成正确 URL；指向项目导览的链接会映射到 `index.html`；
-- 源码路径请用行内代码（生成器会给 `src/`、`shaders/` 等路径加样式），最佳实践是只引用**确实存在**的文件。
+- 源码路径请用行内代码（生成器会给 `src/`、`shaders/` 等路径加样式），最佳实践是只引用**确实存在**的文件；
+- 着色器代码块使用 `slang` 语言标记（`cpp` 用于 C++），不要让 Slang 片段继续标成 `cpp`；
+- 代码块标题可带来源和行号：`` ```slang title="shaders/geometry/pbr.slang（第 301–338 行）" ``，方便读者直接核对。
 
 ## 构建产物与搜索
 
-- `site/index.html` 及 17 篇章节 HTML；
+- `site/index.html` 及 17 篇章节 HTML；`##` 小节会生成左侧可折叠子导航与右侧目录；
 - `site/assets/search-index.js`：全部章节标题、摘要、正文与 H2/H3 的纯文本索引，浏览器端直接加载，无需服务端；
 - 当前首页的章节卡片、TOC、上下篇导航、阅读进度、搜索、主题切换、复制代码按钮、移动端侧栏都在生成时/客户端完成。
+
+## 章节结构与维护
+
+- 左侧导航的一级条目是「篇」（每篇一个 Markdown），展开后是篇内 `##` 小节；小节都有稳定锚点（例如 `materials.html#从-cpu-到-gpu128-字节的艺术`），因此可以单独引用、单独调整而不影响其他小节。
+- 每篇末尾的源码坐标现在都带 `路径:起-止` 行号；引擎源码更新后，用 `check.mjs` 校验区间是否越界。
+- 某个功能未实现或未接线时，正文用 `> [!OPTIONAL]` 标出，并在相关章节写清“有什么、缺什么、怎样才能接上”。
+- 如果某个小节的内容长到值得独立成页，再把它拆成一个新的章节文件即可；当前先保持“篇 + 可折叠小节”的结构，避免 URL 大面积变化。
 
 ## 视觉与交互实验
 

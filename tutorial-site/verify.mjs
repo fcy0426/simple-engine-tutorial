@@ -70,8 +70,19 @@ async function main() {
     });
     const send = (method, params = {}) => new Promise((resolve, reject) => {
       const id = nextId++;
-      pending.set(id, { resolve, reject });
-      ws.send(JSON.stringify({ id, method, params }));
+      const timer = setTimeout(() => {
+        if (pending.delete(id)) reject(new Error('CDP timeout: ' + method));
+      }, 15000);
+      pending.set(id, {
+        resolve: (value) => { clearTimeout(timer); resolve(value); },
+        reject: (error) => { clearTimeout(timer); reject(error); },
+      });
+      try { ws.send(JSON.stringify({ id, method, params })); }
+      catch (error) { clearTimeout(timer); pending.delete(id); reject(error); }
+    });
+    ws.addEventListener('close', () => {
+      for (const [, p] of pending) p.reject(new Error('CDP connection closed'));
+      pending.clear();
     });
     const evaluate = async (expression) => {
       const res = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -104,6 +115,10 @@ async function main() {
     summary.checks.homeTitle = await evaluate('document.title');
     summary.checks.homeNoOverflow = await evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1');
     summary.checks.homeCards = await evaluate('document.querySelectorAll(".chapter-card").length');
+    summary.checks.navSubGroups = await evaluate('document.querySelectorAll(".nav-sub").length');
+    summary.checks.navSubLinks = await evaluate('document.querySelectorAll(".nav-sub-list a").length');
+    summary.checks.sidebarCount = await evaluate('document.querySelector(".sidebar-count")?.textContent || ""');
+    summary.checks.optionalCallouts = await evaluate('document.querySelectorAll(".callout-optional").length');
     await screenshot('verify-home-dark.png');
     await scrollTo('.chapter-cards');
     summary.checks.homeCardRows = await evaluate('document.querySelectorAll(".chapter-card").length');
@@ -138,6 +153,7 @@ async function main() {
     // ── Materials GGX lab ────────────────────────────────────────────
     await goto('materials.html', 'theme=dark', 1300);
     summary.checks.materialsTocLinks = await evaluate('document.querySelectorAll(".toc-list a").length');
+    summary.checks.materialSourceRanges = await evaluate('document.querySelectorAll(".source-list .line-ref").length');
     await scrollTo('[data-lab="ggx"]');
     summary.checks.ggxCanvas = await evaluate('(() => { const c = document.querySelector("[data-ggx-canvas]"); const r = c.getBoundingClientRect(); return {w: Math.round(r.width), h: Math.round(r.height)}; })()');
     await screenshot('verify-ggx-lab.png');

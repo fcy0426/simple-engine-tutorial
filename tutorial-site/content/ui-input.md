@@ -7,15 +7,15 @@ summary: ImGui 不是外挂的调试工具，而是引擎的正式 UI。这一�
 level: 深入
 tags: [ImGui, 输入, 拾取, ImGuizmo, 编辑器]
 sources:
-  - src/core/platform.cpp
-  - src/core/engine.cpp
-  - src/ui/imgui_system.h
-  - src/ui/imgui_system.cpp
-  - src/ui/editor_area_system.h
-  - src/render/renderer.h
-  - src/render/renderer_resources.cpp
-  - shaders/ui/imgui.slang
-  - shaders/raytracing/pick_ray.slang
+  - src/core/platform.cpp:114-139, 262-276, 431-487, 542-636, 653-664
+  - src/core/engine.cpp:974-1394, 2016-2534, 2585-2855, 3788-4678, 6635-6815
+  - src/ui/imgui_system.h:46-671
+  - src/ui/imgui_system.cpp:172-398, 1721-2670, 2687-2845, 2867-3147, 3512-3668
+  - src/ui/editor_area_system.h:1-298
+  - src/render/renderer.h:725-740, 2695-2745, 3806-3816
+  - src/render/renderer_resources.cpp:7282-7424
+  - shaders/ui/imgui.slang:1-66
+  - shaders/raytracing/pick_ray.slang:1-52
 ---
 
 在游戏引擎里，“点一下按钮”背后其实是一场多方对鼠标的争夺：ImGui 想捕获它，自由相机想拖拽它，角色系统想用鼠标转视角，Gizmo 想沿某个轴拖动选中物体，粒子系统还想把指针当成排斥力场。SimpleEngine 的输入系统没有使用 ImGui 自带的 GLFW/Vulkan 后端，而是自己写接线，因此这些竞争关系必须显式地写清楚。
@@ -62,6 +62,34 @@ platform->SetScrollCallback([this](double xo, double yo) {
 - 输入：Platform 的回调调用 `ImGuiSystem::HandleMouse` / `HandleKeyboard` / `HandleChar` / `HandleScroll`，这些函数内部再调用新版 ImGui 事件 API：`io.AddMousePosEvent`、`io.AddMouseButtonEvent`、`io.AddKeyEvent`、`io.AddInputCharacter`、`io.AddMouseWheelEvent`；
 - 帧生命周期：手动 `ImGui::NewFrame()` 与 `ImGui::Render()`；
 - 渲染：自己写 `shaders/ui/imgui.slang` 管线，把 ImGui 的 `ImDrawData` 复制到每帧的顶点/索引缓冲，再逐 command list 绑定字体图集、设 scissor、`drawIndexed`。
+
+```slang title="shaders/ui/imgui.slang（第 43–66 行）"
+// Vertex shader entry point
+[[shader("vertex")]]
+VSOutput VSMain(VSInput input)
+{
+    VSOutput output;
+
+    // Transform position
+    output.Position = float4(input.Position * pushConstants.Scale + pushConstants.Translate, 0.0, 1.0);
+
+    // Pass UV and color to fragment shader
+    output.UV = input.UV;
+    output.Color = input.Color;
+
+    return output;
+}
+
+// Fragment shader entry point
+[[shader("fragment")]]
+float4 PSMain(VSOutput input) : SV_TARGET
+{
+    // Sample font texture and multiply by color
+    float4 color = input.Color * fontTexture.Sample(input.UV);
+    return color;
+}
+```
+
 
 ### 两个映射坑
 
@@ -206,6 +234,33 @@ GPU 拾取的价值在于：它返回的是 **TLAS 实例序号**，因此可以
 - 为了等结果，它创建临时 command pool / command buffer，提交后 `waitIdle` 并检查 host 映射缓冲。这是**点击时的一次性停顿**，不应在每帧按鼠标位置调用；
 - 日志写到 `out/dev/pick.log`，因为在 GUI 进程中 stdout 可能丢失/交错；
 - 若 TLAS 不可用或初始化失败，返回 false，进入 CPU 回退。
+
+```slang title="shaders/raytracing/pick_ray.slang（第 30–52 行：1 线程 compute）"
+[shader("compute")]
+[numthreads(1, 1, 1)]
+void main(uint3 dispatchThreadId : SV_DispatchThreadID)
+{
+    RayDesc ray;
+    ray.Origin    = pickPush.origin;
+    ray.TMin      = 0.001f;
+    ray.Direction = pickPush.dir;
+    ray.TMax      = 1.0e30f;
+
+    RayQuery<RAY_FLAG_NONE> q;
+    q.TraceRayInline(pickTlas, RAY_FLAG_NONE, 0xFF, ray);
+    while (q.Proceed()) {}
+
+    uint4 outValue = uint4(0u, 0u, 0u, 0u);
+    if (q.CommittedStatus() == COMMITTED_TRIANGLE_HIT)
+    {
+        outValue.x = q.CommittedInstanceID();      // TLAS custom index
+        outValue.y = q.CommittedPrimitiveIndex();  // triangle index
+        outValue.z = 1u;                           // hit flag
+    }
+    pickResult[0] = outValue;
+}
+```
+
 
 ### CPU 回退
 

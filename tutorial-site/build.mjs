@@ -144,9 +144,18 @@ function sidebarHtml(pages, current) {
   }
   return parts.map((part) => {
     const items = part.pages.map((page) => {
-      const active = page === current ? ' class="active" aria-current="page"' : '';
+      const isActive = page === current;
+      const active = isActive ? ' class="active" aria-current="page"' : '';
       const num = String(page.order).padStart(2, '0');
-      return `<li><a href="${page.url}"${active}><span class="nav-num">${num}</span><span class="nav-label">${escapeHtml(page.title)}</span></a></li>`;
+      const sections = !page.isFirst ? (page.headings || []).filter((h) => h.level === 2) : [];
+      let subnav = '';
+      if (sections.length) {
+        const subitems = sections.map((h, index) => {
+          return '<li><a href="' + page.url + '#' + h.id + '"><span class="nav-sub-num">' + num + '.' + (index + 1) + '</span><span>' + escapeHtml(h.plain) + '</span></a></li>';
+        }).join('');
+        subnav = '<details class="nav-sub"' + (isActive ? ' open' : '') + '><summary><span class="nav-sub-toggle">小节</span><span class="nav-sub-count">' + sections.length + '</span></summary><ul class="nav-sub-list">' + subitems + '</ul></details>';
+      }
+      return '<li class="nav-item"><a href="' + page.url + '"' + active + '><span class="nav-num">' + num + '</span><span class="nav-label">' + escapeHtml(page.title) + '</span></a>' + subnav + '</li>';
     }).join('');
     return `<div class="nav-group"><div class="nav-group-title">${escapeHtml(part.name)}</div><ul class="nav-list">${items}</ul></div>`;
   }).join('');
@@ -186,11 +195,23 @@ function chapterCardsHtml(pages) {
   return '<div class="chapter-cards">' + cards + '</div>';
 }
 
+function splitSourceSpec(raw) {
+  // "path/to/file.cpp:120-260, 300-355" → path + line-range suffix
+  const text = String(raw).trim();
+  const m = /^(.*?):(\d[\d,\s-]*)$/.exec(text);
+  if (!m) return { path: text, lines: '' };
+  return { path: m[1], lines: m[2].replace(/\s+/g, ' ') };
+}
+
 function sourcesHtml(page) {
   if (!page.sources.length) return '';
-  const items = page.sources.map((s) => `<li><code class="path-ref">${escapeHtml(s)}</code></li>`).join('');
+  const items = page.sources.map((s) => {
+    const spec = splitSourceSpec(s);
+    const lines = spec.lines ? `<span class="line-ref">:${escapeHtml(spec.lines)}</span>` : '';
+    return `<li><code class="path-ref">${escapeHtml(spec.path)}${lines}</code></li>`;
+  }).join('');
   return `<section class="source-coords" aria-label="本章源码坐标">
-    <div class="source-coords-head"><span class="source-coords-kicker">SOURCE MAP</span><h2>本章源码坐标</h2></div>
+    <div class="source-coords-head"><span class="source-coords-kicker">SOURCE MAP</span><h2>本章源码坐标</h2><span class="source-coords-note">路径:起-止 · 当前源码快照</span></div>
     <ul class="source-list">${items}</ul>
   </section>`;
 }
@@ -288,7 +309,7 @@ ${headHtml(page)}
   <aside class="sidebar" id="sidebar" aria-label="章节导航">
     <div class="sidebar-head">
       <span class="sidebar-eyebrow">TUTORIAL INDEX</span>
-      <span class="sidebar-count">${pages.length} 篇 · 源码同步</span>
+      <span class="sidebar-count">${pages.length} 篇 · ${pages.reduce((n, p) => n + (p.isFirst ? 0 : (p.headings || []).filter((h) => h.level === 2).length), 0)} 小节</span>
     </div>
     <nav class="sidebar-nav">
       ${sidebar}
@@ -352,6 +373,9 @@ async function main() {
 
   const searchIndex = [];
   let built = 0;
+  const renderedPages = [];
+  // Phase 1: render every page and collect headings first so the sidebar can expose
+  // every chapter's H2 sections as collapsible sub-chapters.
   for (let index = 0; index < pages.length; index++) {
     const page = pages[index];
     const headings = [];
@@ -371,9 +395,8 @@ async function main() {
     };
     let rendered = renderMarkdown(page.body, { fileMap, registerHeading });
     rendered = rendered.replace('<!-- chapter-cards -->', chapterCardsHtml(pages));
-    const html = layoutHtml(page, pages, index, rendered, headings);
-    await fs.writeFile(path.join(OUT_DIR, page.url), html, 'utf8');
-    built++;
+    page.headings = headings;
+    renderedPages.push({ page, rendered, headings });
     searchIndex.push({
       title: page.title,
       url: page.url,
@@ -384,6 +407,13 @@ async function main() {
       text: stripMarkdown(page.body).slice(0, 9000),
       headings: headings.map((h) => ({ text: h.plain, id: h.id })),
     });
+  }
+  // Phase 2: write pages with the completed chapter/section context.
+  for (let index = 0; index < pages.length; index++) {
+    const entry = renderedPages[index];
+    const html = layoutHtml(entry.page, pages, index, entry.rendered, entry.headings);
+    await fs.writeFile(path.join(OUT_DIR, entry.page.url), html, 'utf8');
+    built++;
   }
 
   const firstHtml = await fs.readFile(path.join(OUT_DIR, first.url), 'utf8');

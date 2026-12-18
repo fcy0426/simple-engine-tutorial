@@ -7,16 +7,17 @@ summary: 引擎里同时存在两个物理世界：一个自研的 PhysicsSystem
 level: 基础
 tags: [物理, Jolt, 音频, OpenAL, HRTF]
 sources:
-  - src/physics/physics_system.h
-  - src/physics/physics_system.cpp
-  - src/physics/jolt_world.h
-  - src/physics/jolt_world.cpp
-  - src/character/character_system.h
-  - src/character/character_system.cpp
-  - src/audio/audio_system.h
-  - src/audio/audio_system.cpp
-  - src/render/renderer_compute.cpp
-  - shaders/audio/hrtf.slang
+  - src/physics/physics_system.h:44-154, 215-500
+  - src/physics/physics_system.cpp:265-839, 1574-1699
+  - src/physics/jolt_world.h:1-334
+  - src/physics/jolt_world.cpp:192-205, 274-356, 409-420, 441-457, 474-485
+  - shaders/physics/physics.slang:21-30, 79-95, 130-177, 218-278, 358-740
+  - src/character/character_system.h:1-1161
+  - src/character/character_system.cpp:3104-3216, 4948-6642
+  - src/audio/audio_system.h:1-436
+  - src/audio/audio_system.cpp:937-1244, 1341-1474, 1941-2004
+  - src/render/renderer_compute.cpp:1-658
+  - shaders/audio/hrtf.slang:1-262
 ---
 
 ## 先说一个容易踩的事实：两个物理世界
@@ -25,7 +26,7 @@ sources:
 
 | 世界 | 类型 | 拥有者 | 主要用途 |
 |---|---|---|---|
-| `PhysicsSystem` | 自研刚体积分与可选的 GPU 数据路径 | Engine | 旧有刚体玩法、生成物、弹跳/拾取等 |
+| `PhysicsSystem` | 自研刚体积分；**GPU compute-only（无 CPU 回退）** | Engine | 旧有刚体玩法、生成物、弹跳/拾取等 |
 | `JoltPhysicsWorld` | Jolt Physics | CharacterSystem | 角色 `CharacterVirtual`、静态场景三角网格、道具、布娃娃 |
 
 它们**不是同一个求解器，也不共享碰撞体**。CharacterSystem 的头文件甚至把这一点写成了明确注释：道具生活在它自己的 Jolt 世界里，不在 `PhysicsSystem` 里；一次爆炸若只发给 `PhysicsSystem`，会看到“日志说推动了刚体，屏幕上的物体却不动”。
@@ -45,20 +46,135 @@ sources:
 - `Raycast(...)`：射线查询；
 - `ApplyRadialImpulse(center, radius, strength, upBias)`：爆炸等径向冲量；
 - `DestroyRigidBody` / `DestroyBodiesForEntities`：销毁与场景卸载清理；
-- 可选 GPU 加速：`SetGPUAccelerationEnabled`、`SetMaxGPUObjects`、GPU 缓冲与 compute 物理模拟。
+- 强制 GPU 加速：`SetGPUAccelerationEnabled(false)` 会被忽略；`Initialize()` 创建 `shaders/physics/physics.spv` 的 compute 管线和缓冲，失败时不会退回 CPU。
 
 Engine 在 `Update` 里用它处理旧有/全局刚体系统，调用带一个单调递增的 timeline 值；这使物理完成可以与渲染的 timeline semaphore 对齐，也方便后面的 GPU 物理路径同步。物理缓冲和实例数据的更新走 `MemoryPool`/映射内存，不存在每帧 `vkQueueWaitIdle`。
 
-```cpp title="src/core/engine.cpp：PhysicsSystem 更新（示意）"
-uint64_t currentTimeline = renderer ? renderer->GetCurrentTimelineValue() : 0;
-uint64_t nextFrameBase    = ((currentTimeline / 10ULL) + 1ULL) * 10ULL;
-uint64_t physicsSignal    = nextFrameBase + Renderer::TimelineMilestones::ePhysicsFinished;
-physicsSystem->Update(deltaTime, physicsSignal, nextFrameBase / 10ULL);
+```cpp title="src/core/engine.cpp（第 4447–4454 行）：PhysicsSystem 更新"
+	// Derive the next frame's base timeline value from the renderer's CURRENT timeline
+	// to avoid races where Render advanced farther than our "next" snapshot.
+	uint64_t currentTimeline = renderer ? renderer->GetCurrentTimelineValue() : 0;
+	// Ensure we round to the next available 10-unit base.
+	uint64_t nextFrameBaseValue = ((currentTimeline / 10ULL) + 1ULL) * 10ULL;
+	uint64_t physicsSignalValue = nextFrameBaseValue + Renderer::TimelineMilestones::ePhysicsFinished;
+
+	physicsSystem->Update(deltaTime, physicsSignalValue, static_cast<uint32_t>(nextFrameBaseValue / 10ULL));
 ```
 
-> [!NOTE] "GPU physics" 不是默认的物理路径
-> `PhysicsSystem` 确实有 GPU 物理相关的成员、compute 管线与读回代码，但它不是角色/道具的主求解器。当前角色、道具、地形碰撞都委托给 Jolt。调试 GPU 物理加速路径时，要先确认该功能是否真的在当前场景里启用，而不是假设“物理都在 GPU 上”。
+> [!IMPORTANT] GPU-only 是 PhysicsSystem 的契约
+> `PhysicsSystem` 构造时强制打开 GPU 物理，`SetGPUAccelerationEnabled(false)` 会被忽略；初始化失败时没有 CPU 回退。它只管理旧有 / 全局刚体，**不负责角色、道具、地形**——那些由 Jolt 的 `JoltPhysicsWorld` 处理。不要把它理解成“所有物理都在 GPU 上”。
 
+### GPU 物理的 compute 管线
+
+`PhysicsSystem::SimulatePhysicsOnGPU()` 每帧按固定顺序 dispatch 同一份 `physics.spv` 中的入口，之间用 `vk::BufferMemoryBarrier2` 隔开：
+
+| 顺序 | Shader 入口 | 作用 |
+|---|---|---|
+| 1 | `IntegrateCS` | 重力、力与速度积分、四元数旋转积分 |
+| 2 | `BroadPhaseCS` | 用时间步位移膨胀 AABB，扫出候选对并原子追加到 pair buffer |
+| 3 | `NarrowPhaseCS` | 对候选对做形状相关碰撞，写入接触点/法线/穿透深度 |
+| 4 | `ResolveCS` | 法向冲量、Coulomb 摩擦、角速度响应与位置修正 |
+
+下面是 `IntegrateCS` 的源码节选。它先跳过 kinematic body，再把力积分进线速度、把扭矩积分进角速度，最后积分位置与旋转：
+
+```slang title="shaders/physics/physics.slang（第 130–176 行：IntegrateCS）"
+// Integration shader - updates positions and velocities
+[shader("compute")]
+[numthreads(64, 1, 1)]
+void IntegrateCS(uint3 dispatchThreadID : SV_DispatchThreadID) {
+    uint index = dispatchThreadID.x;
+
+    // Check if this thread is within the number of bodies
+    if (index >= params.numBodies) {
+        return;
+    }
+
+    // Get physics data for this body
+    PhysicsData body = physicsBuffer[index];
+
+    // Skip kinematic bodies
+    if (body.force.w > 0.5) {
+        return;
+    }
+
+    // Apply gravity if enabled
+    if (body.torque.w > 0.5) {
+        float3 gravityForce = params.gravity.xyz * body.position.w;
+        body.force.xyz += gravityForce;
+    }
+
+    // Integrate forces
+    float3 velocityChange = body.force.xyz * body.position.w * params.deltaTime;
+    body.linearVelocity.xyz += velocityChange;
+    body.angularVelocity.xyz += body.torque.xyz * params.deltaTime;
+
+    // Apply damping
+    const float linearDamping = 0.01;
+    const float angularDamping = 0.01;
+    body.linearVelocity.xyz *= (1.0 - linearDamping);
+    body.angularVelocity.xyz *= (1.0 - angularDamping);
+
+    // Integrate velocities
+    float3 positionChange = body.linearVelocity.xyz * params.deltaTime;
+    body.position.xyz += positionChange;
+
+    // Update rotation
+    float4 angularVelocityQuat = float4(body.angularVelocity.xyz * 0.5, 0.0);
+    float4 rotationDelta = quatMul(angularVelocityQuat, body.rotation);
+    body.rotation = quatNormalize(body.rotation + rotationDelta * params.deltaTime);
+
+    // Write updated data back to buffer
+    physicsBuffer[index] = body;
+```
+
+`ResolveCS` 的核心是法向冲量与摩擦冲量；当前引擎没有逐刚体惯性张量，因此用碰撞形状近似对角线逆惯量，并把切向冲量作用到接触点产生角速度：
+
+```slang title="shaders/physics/physics.slang（第 612–652 行：ResolveCS 节选）"
+    // Restitution. A resting contact must not keep bouncing, so the bounce is
+    // suppressed for slow approaches; two-sided contacts use the bouncier of the
+    // two materials (min of the "deadness" values).
+    float restitution = min(bodyA.linearVelocity.w, bodyB.linearVelocity.w);
+    if (bodyA.force.w > 0.5 || bodyB.force.w > 0.5) {
+        restitution = min(restitution, 0.25);   // do not gain energy off the ground
+    }
+    const float restitutionThreshold = 0.5;     // m/s
+    if (-velocityAlongNormal < restitutionThreshold) {
+        restitution = 0.0;
+    }
+
+    // Normal impulse
+    float j = -(1.0 + restitution) * velocityAlongNormal / invMassSum;
+    float3 impulse = n * j;
+    if (bodyA.force.w < 0.5) {
+        bodyA.linearVelocity.xyz -= impulse * invMassA;
+    }
+    if (bodyB.force.w < 0.5) {
+        bodyB.linearVelocity.xyz += impulse * invMassB;
+    }
+    // force.w is the kinematic flag (1.0 = infinite mass): kinematic bodies never
+    // take velocity, position or angular corrections.
+    // force.w 是运动学标记（1.0 = 无穷大质量）：运动学刚体不接受速度、位置与角修正。
+
+    // --- Coulomb friction ---
+    // Without this, bodies slid forever and stack piles crept apart. Tangential
+    // friction is clamped to mu * |normal impulse| per the Coulomb cone.
+    float3 tangentVelocity = relativeVelocity - n * velocityAlongNormal;
+    float tangentSpeed = length(tangentVelocity);
+    if (tangentSpeed > 1e-5) {
+        float3 tangentDir = tangentVelocity / tangentSpeed;
+        float mu = max(bodyA.angularVelocity.w, bodyB.angularVelocity.w);
+        float jt = clamp(-tangentSpeed / invMassSum, -mu * j, mu * j);
+        float3 frictionImpulse = tangentDir * jt;
+
+        if (bodyA.force.w < 0.5) {
+            bodyA.linearVelocity.xyz -= frictionImpulse * invMassA;
+        }
+        if (bodyB.force.w < 0.5) {
+            bodyB.linearVelocity.xyz += frictionImpulse * invMassB;
+```
+
+> [!OPTIONAL] 同文件里还有未接线的约束 kernel
+> `physics.slang` 还定义了 `ConstraintSolveCS` 与 binding 5，但宿主当前只创建并 dispatch `IntegrateCS / BroadPhaseCS / NarrowPhaseCS / ResolveCS` 四个管线，没有创建约束求解管线，也没有在 `SimulatePhysicsOnGPU()` 中绑定约束缓冲或 dispatch 它。请把它当成扩展点，不要当作现有物理功能。
 ## JoltPhysicsWorld：角色与可交互道具
 
 `src/physics/jolt_world.h` 是对 Jolt 的直接封装。初始化时创建：
@@ -159,8 +275,92 @@ auto hull_result = hull_settings.Create();
 - HRTF 脉冲响应表；
 - 监听者与声源的位置/朝向、采样数、输入/输出声道、距离衰减、Doppler 参数等。
 
-shader 根据声源相对监听者的方位/仰角选择最近的 HRTF 位置，对音频做卷积，并应用距离衰减与混合。CPU 侧把音频任务交给后台线程 `audioThreadLoop` / `processAudioTask`，避免阻塞主线程。当前实现强制 GPU-only：`SetHRTFCPUOnly(true)` 会被忽略。
+shader 根据声源相对监听者的方位/仰角选择最近的 HRTF 位置，对音频做卷积，并应用距离衰减与混合。CPU 侧把音频任务交给后台线程 `audioThreadLoop` / `processAudioTask`，避免阻塞主线程。`SetHRTFCPUOnly(true)` 会被忽略，正常路径强制 GPU compute；代码里仍保留 renderer 不可用时的 CPU 回退分支（`forceGPUFallback` 是静态标志，当前没有赋值点）。
 
+
+### HRTF shader：方向查找与卷积
+
+表查找与卷积在 `shaders/audio/hrtf.slang` 中完成；当前实现用固定的 10°/15° 网格做最近邻查找，并在卷积循环里把 HRTF 长度限制到 32 个采样（源码自己标注为 simplified implementation）：
+
+```slang title="shaders/audio/hrtf.slang（第 44–74 行：方向与最近 HRTF 索引）"
+// Helper function to calculate the index of the closest HRTF in the dataset
+uint FindClosestHRTF(float azimuth, float elevation) {
+    // This is a simplified implementation
+    // In a real implementation, this would find the closest HRTF in the dataset
+    // based on the azimuth and elevation angles
+
+    // Normalize azimuth to [0, 360) degrees
+    azimuth = fmod(azimuth + 360.0, 360.0);
+
+    // Clamp elevation to [-90, 90] degrees
+    elevation = clamp(elevation, -90.0, 90.0);
+
+    // Calculate indices based on a typical HRTF dataset layout
+    // Assuming 10-degree resolution in azimuth and 15-degree in elevation
+    uint azimuthIndex = uint(round(azimuth / 10.0)) % 36;
+    uint elevationIndex = uint(round((elevation + 90.0) / 15.0)) % 13;
+
+    // Calculate the final index
+    return elevationIndex * 36 + azimuthIndex;
+}
+
+// Helper function to calculate azimuth and elevation angles
+void CalculateAngles(float3 sourceDir, float3 listenerForward, float3 listenerUp, out float azimuth, out float elevation) {
+    // Simplified angle calculation - directly use source direction
+    // Calculate azimuth (horizontal angle) - angle around Y axis
+    azimuth = atan2(sourceDir.x, -sourceDir.z) * 57.2957795; // Convert to degrees, negate z for correct orientation
+
+    // Calculate elevation (vertical angle) - angle from horizontal plane
+    float horizontalLength = sqrt(sourceDir.x * sourceDir.x + sourceDir.z * sourceDir.z);
+    elevation = atan2(sourceDir.y, horizontalLength) * 57.2957795; // Convert to degrees
+}
+```
+
+```slang title="shaders/audio/hrtf.slang（第 183–225 行：卷积循环）"
+    // STAGE 4: HRTF CONVOLUTION LOOP WITH ULTRA-SAFE MEMORY ACCESS
+    float leftConvolution = 0.0f;
+    float rightConvolution = 0.0f;
+    uint convolutionSamples = 0;
+
+    if (hrtfIndexValid && hrtfDataValid && params.hrtfSize > 0) {
+        // Calculate base offsets for this HRTF position
+        uint leftChannelBase = hrtfIndex * params.hrtfSize * 2;
+        uint rightChannelBase = leftChannelBase + params.hrtfSize;
+        uint maxHrtfBufferSize = params.numHrtfPositions * params.hrtfSize * 2;
+
+        // Limit convolution size for safety and performance
+        uint safeHrtfSize = min(params.hrtfSize, 32u); // Limit to 32 samples for safety
+
+        // HRTF Convolution loop with ultra-safe bounds checking
+        for (uint i = 0; i < safeHrtfSize; i++) {
+            // Check if we can access the input audio sample
+            if (index >= i) {
+                uint inputIndex = index - i;
+
+                // Ultra-safe input buffer bounds check
+                if (inputIndex < uint(params.sampleCount) && inputIndex < 1024) {
+                    float audioSample = inputAudioBuffer[inputIndex];
+
+                    // Calculate HRTF sample indices with bounds checking
+                    uint leftHrtfIndex = leftChannelBase + i;
+                    uint rightHrtfIndex = rightChannelBase + i;
+
+                    // Ultra-safe HRTF buffer bounds check
+                    if (leftHrtfIndex < maxHrtfBufferSize && rightHrtfIndex < maxHrtfBufferSize &&
+                        leftHrtfIndex < 500000 && rightHrtfIndex < 500000) {
+
+                        float leftHrtfSample = hrtfData[leftHrtfIndex];
+                        float rightHrtfSample = hrtfData[rightHrtfIndex];
+
+                        // Apply convolution
+                        leftConvolution += audioSample * leftHrtfSample;
+                        rightConvolution += audioSample * rightHrtfSample;
+                        convolutionSamples++;
+                    }
+                }
+            }
+        }
+```
 > [!NOTE] 音频代码的边界
 > 这不是一个成熟的商用音频中间件：没有 HRTF 数据集质量保证、没有遮挡/混响空间（除了 shader 参数里的简单混响混合）、WAV 解析器也相对简单。角色与场景中的调试 ping 源才是主要演示内容。修改时优先保证“不阻塞主线程、听者与相机同步、失败不崩”。
 

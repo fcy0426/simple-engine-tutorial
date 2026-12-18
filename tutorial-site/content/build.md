@@ -7,11 +7,11 @@ summary: 从一台干净的机器开始：需要哪些工具与库，CMake 如�
 level: 入门
 tags: [构建, CMake, 依赖]
 sources:
-  - CMakeLists.txt
-  - CMakePresets.json
-  - main.cpp
-  - src/core/engine.cpp
-  - src/editor/asset_registry.cpp
+  - CMakeLists.txt:1-1186
+  - CMakePresets.json:1-67
+  - main.cpp:519-818
+  - src/core/engine.cpp:1396-1543, 3788-4678
+  - src/editor/asset_registry.cpp:1-289
 ---
 
 如果你只是想把引擎跑起来看效果，这一篇足够；如果要改渲染代码，请先读完再动手。SimpleEngine 的构建系统本身没有魔法，难点在于**依赖多、资产大、运行时还要找到正确的目录**。
@@ -126,7 +126,7 @@ PBR 光栅管线实际读取的是 `shaders/geometry/pbr.spv`，而不是根目�
 | 选项 | 默认 | 作用 |
 |---|---|---|
 | `SE_WITH_JOLT` | ON | 构建并链接 Jolt。关闭时角色物理编译成桩，布娃娃/角色控制器不可用 |
-| `ENABLE_COURSE_OPACITY_MICROMAPS` | ON（Debug 预设中显式开启） | 编译 OMM 课程模块；关闭时对应源文件不参与编译，`#ifdef` 保护会移除引擎侧调用 |
+| `ENABLE_COURSE_OPACITY_MICROMAPS` | ON（Debug 预设中显式开启） | 仅把 `Courses/` 下的 OMM C++ 模块编进引擎；当前 `main.cpp` 没有实例化它，所以“编译开关打开”不等于运行时启用。关闭时模块源文件不参与编译 |
 | `ENABLE_CPP20_MODULE` | OFF | 使用 Vulkan C++20 module 头文件；预设在桌面构建里关闭 |
 | `SE_BUILD_EXAMPLE_PLUGINS` | OFF | 构建脚本示例插件 `magnet_plugin`，证明 DLL 扩展路径 |
 | `SE_AFTERMATH_SDK` | 本机路径 | 开启 Aftermath 崩溃转储；不在则自动跳过 |
@@ -196,7 +196,7 @@ $env:SE_CAPTURE_EXIT="1"
 
 ## 启动后应该看到什么
 
-启动日志不只是装饰。它们按子系统加前缀，例如 `[Engine]`、`[Renderer]`、`[Scene]`、`[Material]`、`[AS]`（加速结构）、`[OMM]`、`[Script]`、`[Audio]`。第一次跑通时至少确认这些：
+启动日志不只是装饰。它们按子系统加前缀，例如 `[Engine]`、`[Renderer]`、`[Scene]`、`[Material]`、`[AS]`（加速结构）、`[Script]`、`[Audio]`；`[OMM]` 只有在你显式初始化 OMM 课程模块后才会出现，当前主线不会打印。第一次跑通时至少确认这些：
 
 1. **资产根已定位**：`[Engine] working directory set to ...` 或当前目录已经正确。
 2. **Vulkan 设备与特性**：设备名、是否支持 dynamic rendering、synchronization2、ray query、accelerations structure。若 GPU 不支持 Ray Query，Ray Query 模式不可用，但光栅路径仍应能启动。
@@ -214,7 +214,7 @@ $env:SE_CAPTURE_EXIT="1"
 | 画面全黑但 UI 正常 | 相机不在场景内、天空/环境未加载、TLAS 未就绪或光源列表为空 | 查日志中的 `[Sun]`、`[GI]`、AS 构建与资源加载行；切到另一条渲染路径对比 |
 | 切换 Ray Query 后无反应 | 设备不支持 `VK_KHR_ray_query`，或 TLAS 尚未构建 | 看启动日志与面板里 Ray Query 是否可用；等 AS 构建完成 |
 | `Scene loading` 一直不结束 | 资产缺失/损坏，或某个上传线程卡住 | 看最后一条加载日志；删除坏资产或用 `SE_CAPTURE_FRAME` 抓加载浮层确认阶段 |
-| OMM 没有生效 | GPU 或驱动不支持 micromap 扩展，或缺少 `vkCreateAccelerationStructure2KHR` | 看 `[OMM]` 启动行；模块会退回 any-hit 路径，不影响启动 |
+| OMM 没有生效 | 当前主线没有实例化 `OmmIntegration`（可能只是编译开关打开）；即使接入，还要设备和 `vkCreateAccelerationStructure2KHR` 支持 | 先按第 18 篇完成接线；再把 `[OMM]` 启动日志、`useOpacityMicromapShadows` 与 SPIR-V 执行模式一起核对 |
 
 > [!NOTE] 校验层错误要分类型
 > Debug 构建开启 `VK_LAYER_KHRONOS_validation`。同步、布局、描述符相关的错误往往对应真实的竞态或状态错乱，不应简单忽略；但驱动/验证层版本差异也可能带来关于图像初始布局的提示。先看它是不是在正确的阶段、针对正确的图像。

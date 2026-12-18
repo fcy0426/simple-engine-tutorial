@@ -3,15 +3,15 @@ title: 一帧的旅程：从窗口事件到 Present
 slug: frame
 order: 3
 part: 开始
-summary: 沿着 Engine::Run → Update → Render 走一遍真实主循环。你会看到子系统按什么顺序运行、实体快照为什么必须在锁外渲染、以及为什么所有 UI 编辑都要延迟到帧边界执行。
+summary: 沿着 Engine::Run → Update → Render 走一遍真实主循环。你会看到子系统按什么顺序运行、实体快照为什么必须在锁外渲染，以及哪些 UI 修改同帧生效、哪些必须等下一帧。
 level: 基础
 tags: [主循环, 帧边界, 线程]
 sources:
-  - src/core/engine.cpp
-  - src/core/engine.h
-  - src/render/renderer_rendering.cpp
-  - src/render/renderer_core.cpp
-  - src/scene/scene_loading.cpp
+  - src/core/engine.cpp:99-123, 1396-1543, 1773-1888, 3788-4701, 5551-5562
+  - src/core/engine.h:1-1370
+  - src/render/renderer_rendering.cpp:1822-1994, 2404-2408
+  - src/render/renderer_core.cpp:152-157, 487-543
+  - src/scene/scene_loading.cpp:1-638
 ---
 
 渲染教程常常从“创建 swapchain”开始，但真正的引擎 bug 大多数不在某条 Vulkan 命令里，而在**一帧之内各系统的时间顺序**。这一篇把 SimpleEngine 的主循环当作一台机器拆开：每帧先发生什么，什么可以立刻做，什么必须等下一帧。
@@ -185,7 +185,7 @@ else
 
 ## 帧边界约定：引擎最值得学的设计
 
-SimpleEngine 在多个文档里重复同一条规则：**UI 只发请求，不直接改世界。** 落到代码里是几种不同的“队列”：
+SimpleEngine 对**世界结构变更**坚持“UI 只发请求，不直接改世界”；对渲染参数则有明确的帧内安全点。落到代码里是几种不同的机制：
 
 | 请求 | 在哪里登记 | 在哪里执行 | 为什么不立即执行 |
 |---|---|---|---|
@@ -195,7 +195,7 @@ SimpleEngine 在多个文档里重复同一条规则：**UI 只发请求，不�
 | 删除实体 | 按场景 tag 标记 | `ProcessPendingEntityRemovals` / 场景卸载 | 必须同时清理物理、AS、GPU 资源与 UI 引用 |
 | 材质编辑 | 面板写 `Material::overrides` | `Renderer::Render` 的安全点重新打包 UBO / 重写 descriptor；Ray Query 材质表等下一次上传 | 不能在命令缓冲录制中途更新 descriptor set；不同 GPU 阶段的安全点不同 |
 
-这与“所有东西都立即生效”的写法相比会有一帧延迟，但它换来了可预测的所有权。只要记住：**UI 是只读世界 + 写请求的层**，很多“切场景崩溃”“面板关闭后指针悬空”“修改材质导致 device lost”的问题就不会出现。
+这不是“所有东西都立即生效”：结构类请求通常延迟一帧，渲染参数则在当帧的 ApplyRenderFeatures() 统一同步，材质修改在 Renderer::Render 的安全点重新打包。只要记住：**UI 不拥有世界；结构变更走请求，渲染参数走安全点**，很多“切场景崩溃”“面板关闭后指针悬空”“修改材质导致 device lost”的问题就不会出现。
 
 > [!DANGER] 三条历史教训
 > - 曾经在 ImGui 回调里直接删除角色实体，导致光追实例表留下悬空指针，窗口卡死。
