@@ -40,8 +40,6 @@ sources:
 4. 开关碰撞（面板复选框）或改变 chunks，再用 rebuild 回调验证；
 5. 查看日志中 `[Terrain]` / `[Perf] BuildTerrainCollision` 行；最后确认角色没有被抬高/陷入。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Physics basics](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Subsystems/04_physics_basics.html) 与 [Bone proxy colliders](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Physics_Integration/02_bone_proxy_colliders.html) 讲碰撞基础；地形则用 [Physics Integration](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Physics_Integration/01_introduction.html) 的静态网格概念。本页把高度场写为二进制碰撞数据（默认 8×8 chunk），由 Jolt 建静态网格。

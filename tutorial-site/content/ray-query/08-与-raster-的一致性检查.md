@@ -38,8 +38,6 @@ summary: 这不是一张形式检查表，而是一套双路径回归顺序：�
 
 最后，留证据：同一场景的两张截图、启动参数、关键日志和差异所在的一侧。只要这一步没做，修复后你仍然不知道下一次改动会不会把它带回来。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Debugging and RenderDoc](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Tooling/03_debugging_and_renderdoc.html) 的方法可以固定场景看差异。本页不是算法，而是一个两条路径的回归策略：固定输入、一次改一个因素、保留证据，并把差异归到共享/路径。

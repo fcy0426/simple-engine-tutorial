@@ -26,8 +26,6 @@ summary: 当 GPU 端异常（TDR、越界访存、同步死锁等）发生时，
 > [!DANGER] 先分清 DeviceLost 与普通崩溃
 > CPU 空指针/栈溢出会直接终止进程且没有 `VK_ERROR_DEVICE_LOST`；DeviceLost 往往有延迟（提交后几帧才报），因此“最后一行日志”不一定是原因。用 Aftermath checkpoint、RenderDoc 的队列标记和 timeline 信号量值交叉定位。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Crash minidump](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Tooling/04_crash_minidump.html) 与 [Synchronization](https://docs.vulkan.org/tutorial/latest/Synchronization/introduction.html) 有崩溃/同步基础；本页的 Aftermath 是 NVIDIA 设备丢失的额外 GPU 诊断。先修是 device lost 的常见原因（越界、超时、同步死锁等）。

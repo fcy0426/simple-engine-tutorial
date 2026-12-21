@@ -30,8 +30,6 @@ float2 uv  = float2((vid == 2) ? 2.0 : 0.0,
 
 它们各自使用独立或复用的 descriptor set；SSAO/DOF/运动模糊因为输入图像随帧变化，会在 `render()` 里每帧更新对应 set。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Swap chain recreation](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/04_Swap_chain_recreation.html) 或 [Command buffers](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/03_Drawing/01_Command_buffers.html) 展示了如何录制全屏绘制；标准做法常用顶点/索引缓冲，而后处理的 FullscreenPass 依靠一个只含 vertex shader 生三角形的方法。先修是 `gl_VertexIndex`/`SV_VertexID` 与裁剪空间。

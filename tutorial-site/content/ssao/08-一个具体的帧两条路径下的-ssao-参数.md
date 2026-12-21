@@ -36,8 +36,6 @@ sources:
 - 切换 Raster / Ray Query：SSAO 的几何遮蔽应尽量一致；如果只剩背景变灰或整体变亮，先检查深度线性化与 `linearize`；
 - 看 `m_hdr[2]` / `m_hdr[5]` 的写入顺序，而不是只看最终合成图。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Rendering Pipeline](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Engine_Architecture/05_rendering_pipeline.html) 的帧流程与 [Depth buffering](https://docs.vulkan.org/tutorial/latest/07_Depth_buffering.html) 的深度输入，在本页对应成一次 SSAO/DOF 的目标链。这里要追踪的是一帧：pipeline 输入位、参数、输出目标谁拥有。

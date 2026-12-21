@@ -46,8 +46,6 @@ static_assert(sizeof(MaterialProperties) == 128);
 
 两条路径都调用同一个 `Material::EffectiveValue` / `PackUvTransforms`，所以“在编辑器里改清漆值，光栅与光追同时变”是数据结构保证的，不是两处各写一遍的对齐。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Push constants](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/03_push_constants.html) 与 [Descriptor set layout and buffer](https://docs.vulkan.org/tutorial/latest/05_Uniform_buffers/00_Descriptor_set_layout_and_buffer.html) 说明了“常量如何从 CPU 到 GPU”；Vulkan 规范只保证 128 字节 push constant。本页是在这个约束下做布局工程：标准 PBR 字段用满 push constant，装不下的扩展放逐实体 UBO。

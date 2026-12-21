@@ -20,8 +20,6 @@ sources:
 ---
 在游戏引擎里，“点一下按钮”背后其实是一场多方对鼠标的争夺：ImGui 想捕获它，自由相机想拖拽它，角色系统想用鼠标转视角，Gizmo 想沿某个轴拖动选中物体，粒子系统还想把指针当成排斥力场。SimpleEngine 的输入系统没有使用 ImGui 自带的 GLFW/Vulkan 后端，而是自己写接线，因此这些竞争关系必须显式地写清楚。
 
-<!-- depth-expansion-v2 -->
-
 ## 章导读：一个事件先经过多少道门
 
 官方 [GUI introduction](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/GUI/01_introduction.html) 到 [Vulkan integration](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/GUI/05_vulkan_integration.html) 讲怎样把 ImGui 放进 Vulkan 应用；[Window surface](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/01_Presentation/00_Window_surface.html) 是窗口基础。SimpleEngine 的额外难点是输入路由：官方示例通常只考虑“UI 是否想要鼠标”，本引擎同时还存在 3D 视口（它是 ImGui 窗口）、Gizmo、Ctrl 拾取、角色指针捕获、编辑器拖拽、模态保存询问。你按门控顺序读，才能预测一个事件最终归谁。

@@ -22,8 +22,6 @@ SimpleEngine 的 Ray Query 路径正是这样：**一个 8×8 线程组的 compu
 > [!NOTE] 本章状态
 > Ray Query 主路径已接入主线：BLAS/TLAS、二次射线、阴影、GI、TAA 代码等都在源码中。但 **TAA resolve 被 CPU 侧显式关闭**，**OMM 只是 `Courses/` 里的可选扩展且当前未初始化**；不要把这两项算作默认画面能力。
 
-<!-- depth-expansion-v2 -->
-
 ## 章导读：没有 raygen 的“光追”也能做什么
 
 官方主教程的 [Ray tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 和 [2025 Hands-on Vulkan Ray Tracing](https://docs.vulkan.org/tutorial/latest/courses/18_Ray_tracing/00_Overview.html) 用完整的 ray tracing pipeline 讲 TLAS/BLAS、raygen/hit/miss、SBT；[Ray Query Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Rendering.html) 与 [Reflections and Transparency](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Reflections_and_Transparency.html) 则展示在 compute 中直接用 Ray Query。SimpleEngine 选的是后者：一个 compute shader，每线程每像素，自己做候选循环、阴影与二次射线。你仍然需要官方教程里关于 BLAS/TLAS 与 instance 的知識；只是不搭完整光追管线。

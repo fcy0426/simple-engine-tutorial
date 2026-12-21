@@ -15,8 +15,6 @@ sources:
 ---
 如果你只是想把引擎跑起来看效果，这一章足够；如果要改渲染代码，请先读完再动手。SimpleEngine 的构建系统本身没有魔法，难点在于**依赖多、资产大、运行时还要找到正确的目录**。
 
-<!-- depth-expansion-v2 -->
-
 ## 本章导读：先让每一步都可重复
 
 这一章表面上在讲“怎么编译”，实际是在回答一个更长期的问题：**当画面、日志或性能出问题时，你怎么知道程序用的是哪一份代码、哪一个 shader 文件、哪一个资产根目录？** 官方教程的 [Build and development environment](https://docs.vulkan.org/tutorial/latest/02_Build_and_development_environment.html) 把你送到“第一次跑起来”；本仓库把它扩展成多依赖的 CMake 工程、Slang → SPIR-V 的构建产物链、若干编译开关、以及开始运行时如何定位资产。你不需要先会这些工具的全部细节，但要能逐项说明“这一步的输入和输出是什么”。

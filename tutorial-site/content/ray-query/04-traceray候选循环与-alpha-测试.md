@@ -32,8 +32,6 @@ if (q.CommittedStatus() == COMMITTED_TRIANGLE_HIT) { ... }
 > [!NOTE] 为什么不用传统光追管线的 any-hit
 > 使用 `RayQuery` 是引擎从“光栅为主、光追为辅”的架构演化来的：它可以直接复用已有的 Raster 后处理、descriptor、物理和编辑器，代价是不能使用硬件 any-hit shader 与 SBT 管线的专用优化。OMM 课程模块（第 18 章）尝试在这个限制下接入 `VK_KHR_opacity_micromap`，把微三角形的透明度状态前置到加速结构；但当前主线只编译了模块，尚未实例化、注册 provider 或填充 `useOpacityMicromapShadows`。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Ray Query Reflections and Transparency](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Reflections_and_Transparency.html) 与 [Ray Tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 展示候选命中/any-hit 的概念；本引擎没有 any-hit shader，所有 alpha 判定都在 traceRay() 的候选循环里。先修是 `Proceed()` / `CommitNonOpaqueTriangleHit()` 与 alpha 纹理采样。

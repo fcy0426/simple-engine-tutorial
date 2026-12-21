@@ -33,8 +33,6 @@ Gizmo 显示期间，鼠标属于 Gizmo：`ImGuizmo::IsUsing()` 为真时相机�
 > [!WARNING] ImGuizmo 的 SetRect 与停靠视口
 > 当前 overlay 把 Gizmo 的矩形设为整个窗口 `(0,0,DisplaySize)`，而 3D 场景通过 `SetSceneRect` 被 scissor 到停靠视口矩形。两者并不相同；实践中这可能导致鼠标在面板上方时 Gizmo 的命中区域与画面不一致。修改编辑器布局时，应把 `ImGuizmo::SetRect` 也改为视口矩形（或经过坐标转换），并测试拖动手柄的命中位置。这是当前实现留给扩展者的一个明确注意点，而不是已经完成的自动适配。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [UI elements](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/GUI/04_ui_elements.html) 和对实体变换的理解可以对照；本页是 ImGuizmo 的变换矩阵/相机投影约定、拖拽与世界编辑。先修是 local/world matrix 与投影布局，以及 ImGui 的 overlay draw。

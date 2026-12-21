@@ -240,8 +240,6 @@ height 绑定启用且 `matUvRot2.z > 0` 时，在采样 base/normal/MR 之前�
 > [!NOTE] 实验看什么
 > 当 roughness 从 0.04 增加到 1，半高宽急剧变宽、峰值下降。这就是“粗糙表面高光散开”的数学本体。引擎在直接光、清漆、各向异性波瓣里使用不同参数的同族 GGX；IBL 则把粗糙度映射到预过滤立方图的 mip。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [PBR Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Loading_Models/05_pbr_rendering.html) 与 [Lighting Models](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/02_lighting_models.html) 已经介绍 BRDF 直觉；本页是沿 `pbr.slang` 走采样→F0→法线→POM→GGX 多 lobe 的阅读。先修：法线/切线空间、金属度-粗糙度工作流、Fresnel 与 NDF。

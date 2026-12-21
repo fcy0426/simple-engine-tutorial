@@ -14,8 +14,6 @@ summary: 动态几何进入 Ray Query 需要“两条链 + 一个请求”：
 5. **纯光栅叠加**：若效果本身无法进 TLAS（billboard、UI、粒子），在 Ray Query 输出作为颜色附件时或无深度合成里叠加，且不要绑定不兼容的深度图；
 6. **验收**：Raster 与 Ray Query 均可见；移动/缩放/重建后实例序号与材质映射正确；阴影与反射不出现幽灵。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Ray Query Reflections and Transparency](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Reflections_and_Transparency.html) 与主教程 [Ray tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 是 TLAS/BLAS 基础；本页的“两条链 + 一个请求”是引擎内的动态几何接入规则。先修是 BLAS refit、instance 表、GPU 蒙皮/更新。

@@ -29,8 +29,6 @@ Ray Query 不是传统意义上的“光追管线”（没有 ray generation / m
 
 但它们都从同一个 `Material::EffectiveValue(...)` 取值，因此你在材质面板里改粗糙度，两边看到同一个数。具体怎么组织这张表、为什么要限制 `RQ_MAX_TEX`，放在第 9 章展开。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 主教程 [Ray tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html)、[2025 Hands-on Vulkan Ray Tracing](https://docs.vulkan.org/tutorial/latest/courses/18_Ray_tracing/00_Overview.html) 与 [Ray Query Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Rendering.html) 提供了从 TLAS 到着色器的不同侧面。本引擎不写 ray generation/closest-hit 管线，而是在普通 compute shader 的每个像素线程里执行 `RayQuery`。

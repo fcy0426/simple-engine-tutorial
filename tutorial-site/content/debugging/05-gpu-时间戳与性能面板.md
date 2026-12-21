@@ -39,8 +39,6 @@ BeginPostChainTimer(commandBuffers[currentFrame]); // 写 timestamp
 > [!WARNING] 只测后处理链的时间戳
 > 当前 timestamp 包裹范围是后处理链（`BeginPostChainTimer`），它不等价于整帧 GPU 时间。Ray Query 主 dispatch、阴影/几何 pass 的成本不在这个数值里。不要用它直接得出“渲染很便宜”的结论。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Debugging](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Tooling/03_debugging_and_renderdoc.html) 与 [Synchronization](https://docs.vulkan.org/tutorial/latest/Synchronization/introduction.html) 有 GPU 同步/性能概念；本页用 Vulkan timestamp query 围绕后处理链计时，并用面板显示 GPU 时间。先修是 timestamp/queue 与帧提交关系。

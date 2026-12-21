@@ -22,8 +22,6 @@ sources:
 > [!OPTIONAL] 当前状态：可选扩展，主线未接通
 > 当前主线只把 `Courses/` 下的 OMM C++ 源码编进构建：没有实例化 `OmmIntegration`、没有注册 micromap provider、没有填 `useOpacityMicromapShadows`，工程里也没有给 `ray_query.slang` 声明 `SPV_KHR_opacity_micromap` 执行模式。默认运行不会获得 OMM 加速，阴影仍走候选 alpha 测试。
 
-<!-- depth-expansion-v2 -->
-
 ## 章导读：一个“已编译但未启用”的课程模块
 
 官方 Opacity Micromaps mini course 从 [Introduction](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Courses/Opacity_Micromaps/00_introduction.html)、[Why alpha testing is expensive](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Courses/Opacity_Micromaps/02_why_alpha_testing_is_expensive.html) 到 [Implementation overview](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Courses/Opacity_Micromaps/05_implementation_overview.html) 讲一条完整路线：alpha-masked 几何让候选命中变贵；OMM 用微三角形描述透明度，让硬件遍历少做候选采样。SimpleEngine 的仓库里也有 builder、OmmIntegration 与一些接口，但**主线没有实例化 OmmIntegration、没注册 provider、没写 UBO 开关，也没有 OMM 执行模式的 shader**；当前 Ray Query 仍走候选 alpha 测试。这份附录就是用来区分“有模块/可编译”和“实际接线”的。

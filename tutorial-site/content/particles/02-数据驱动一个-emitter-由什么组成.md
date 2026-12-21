@@ -61,8 +61,6 @@ sources:
 > [!NOTE] "粒子光照"不是逐粒子灯
 > 每个启用的自发光发射器只贡献**一盏点光**。其位置来自 GPU 回读的活跃粒子质心，强度随存活数量缩放。16 个发射器最多多出 16 盏灯，而不是 10 万盏。详细回读路径见后文。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Loading models](https://docs.vulkan.org/tutorial/latest/08_Loading_models.html) 展示了用 JSON/glTF 读数据；本页的 emitter JSON 不是 glTF 标准，而是本引擎的粒子描述格式。先修是 JSON 结构与“数据驱动 vs 代码驱动”的观念。

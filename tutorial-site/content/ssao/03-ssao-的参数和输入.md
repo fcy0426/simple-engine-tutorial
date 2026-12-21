@@ -61,8 +61,6 @@ struct SsaoPushConstants
 3. 在 `PostProcessManager::render()` 找 `SsaoPush` 的构造（约第 701–720 行），确认它从 `settings` 读取而不是从别处；
 4. 修改 `ssaoRadius` 与 `ssaoBias`，在同一场景对比缝隙压暗与自遮蔽伪影；再切换两条渲染路径确认 `linearize` 正确。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Descriptor layout and buffer](https://docs.vulkan.org/tutorial/latest/05_Uniform_buffers/00_Descriptor_set_layout_and_buffer.html) 与 [Push constants](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/03_push_constants.html) 讲常量如何进 shader。本页把 SSAO 的每个 push 字段对应回 `RenderFeatures`、`PostProcessSettings` 与 shader 的用途；先修是常量布局和相机的近远平面/投影逆矩阵。

@@ -81,8 +81,6 @@ float computeCoC(float depth, float focus, float range) {
 - 把 `bokehRadius` 从 2 调到 8，观察同一 CoC 下的采样半径与成本；它直接乘在每个样本的像素偏移上。
 - 分别切换 Raster / Ray Query，确认同一深度值没有被二次线性化；如果 Ray Query 画面“整体失焦”，优先检查 `linearize` 与深度来源。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Depth buffering](https://docs.vulkan.org/tutorial/latest/07_Depth_buffering.html)、[Multisampling](https://docs.vulkan.org/tutorial/latest/10_Multisampling.html) 与 [Combined image sampler](https://docs.vulkan.org/tutorial/latest/06_Texture_mapping/02_Combined_image_sampler.html) 提供深度/采样基础。本页实现的是 gather DOF（从中心向外环采样），不是真实镜头散射。

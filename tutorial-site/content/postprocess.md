@@ -19,8 +19,6 @@ sources:
 ---
 场景渲染输出的是**线性 HDR 颜色**：一个白色灯泡的亮度可以是 50，阴影里是 0.01。显示器只能显示 0–1 的 sRGB 值，因此在最终写入交换链前，必须有人做“曝光 + 色调映射 + gamma/sRGB 编码”。SimpleEngine 把这套工作交给两条渲染路径共用的 `PostProcessManager`。
 
-<!-- depth-expansion-v2 -->
-
 ## 章导读：在光照之后，还能改什么？
 
 官方主教程的 [Depth buffering](https://docs.vulkan.org/tutorial/latest/07_Depth_buffering.html)、[Multisampling](https://docs.vulkan.org/tutorial/latest/10_Multisampling.html) 和 [Images](https://docs.vulkan.org/tutorial/latest/06_Texture_mapping/00_Images.html) 讲的是如何把渲染结果写进图像、如何采样/过滤；它们不直接教后处理链，但都是 prerequisite。SimpleEngine 在 3D 之后有一整段 `PostProcessManager` 流程：SSAO/DOF/运动模糊/ Bloom/色调映射/FXAA 共享若干 HDR 目标和一张线性深度输入。如果你只懂 PBR 光照，第一次看这些效果很容易把“之后处理颜色”的 pass 误当光照本身。

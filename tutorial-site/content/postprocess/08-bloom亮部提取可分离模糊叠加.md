@@ -54,8 +54,6 @@ float contribution = max(soft, l - threshold) / max(l, 1e-5);
 > [!NOTE] 这是单级全分辨率 Bloom
 > 当前实现不是常见的多级降采样金字塔 + 上采样合成，而是全分辨率的亮部提取 + 多轮可分离模糊。这样做实现简单、参数直观，但大半径模糊在 4K 下成本较高。如果想改成多级 mip 链，需要在 PostProcessManager 增加降采样目标与对应的合成权重；现有资源布局已经为额外目标留出了空间（但数组大小要同步扩大）。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Images](https://docs.vulkan.org/tutorial/latest/06_Texture_mapping/00_Images.html)、[Mipmaps](https://docs.vulkan.org/tutorial/latest/09_Generating_Mipmaps.html) 与 [Multisampling](https://docs.vulkan.org/tutorial/latest/10_Multisampling.html) 涉及采样和 mip；Bloom 自己用多级 HDR 目标。本页把亮部提取—可分离模糊—合成放回后处理链。

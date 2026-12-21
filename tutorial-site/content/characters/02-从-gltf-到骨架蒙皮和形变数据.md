@@ -20,8 +20,6 @@ sources:
 > [!NOTE] glTF 的无索引图元
 > Fox.glb 的 primitive 没有 `indices`（三角形汤）。加载器旧版只在 `primitive.indices >= 0` 时才生成索引缓冲，导致索引为空、整个实体拿不到 GPU 资源，表现为“计算蒙皮没跑”。现在加载器会为无索引图元合成 `0..N-1` 的索引序列。诊断角色问题时，先确认网格真的有 GPU 索引/顶点缓冲。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Loading models](https://docs.vulkan.org/tutorial/latest/08_Loading_models.html) 是 glTF 基础，[Skinning math](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Skeletal_Compute_Skinning/02_skinning_math.html) 继续讲骨骼/矩阵/顶点权重。本页是这些数据在 SimpleEngine 中实际存储的字段：骨架、蒙皮调色板、morph 与顶点缓冲。

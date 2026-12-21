@@ -73,8 +73,6 @@ SSAO、DOF、exposure、tonemapOp 都遵循同一条路径。`RenderFeatures` �
 
 这七步在 [扩展指南的“新增一个渲染开关/参数”](extension-guide/03-菜谱-2新增一个渲染开关参数.md) 中会再次出现；如果只改了前两步，最后得到的通常是一个“能拖但没有效果”的滑杆。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Input handling](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/GUI/03_input_handling.html) 讲 UI 输入，[Push constants](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/03_push_constants.html) 讲常量传递。本页用 Motion Blur 展示 RenderFeatures → ApplyRenderFeatures → PostProcessSettings → UBO/push → shader 的链条。

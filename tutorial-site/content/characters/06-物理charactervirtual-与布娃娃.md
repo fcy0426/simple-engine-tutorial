@@ -46,8 +46,6 @@ summary: 当前角色控制器基于 Jolt 的 CharacterVirtual：
 
 具体输入路由与指针捕获见第 12 章；这里只强调：相机不是角色系统的私产，而是引擎与角色系统之间的一个显式所有权状态。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Ragdoll handoff](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Physics_Integration/04_ragdoll_handoff.html) 与 [Physics basics](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Subsystems/04_physics_basics.html) 提供刚体/关节/约束的背景。本页的 CharacterVirtual、凸包、ragdoll 与相机 hook 是 SimpleEngine/Jolt 具体实现；先修是碰撞形状与关节约束。

@@ -31,8 +31,6 @@ const float depthLinearize = rasterDepthOk ? 1.0f : 0.0f;
 > [!DANGER] 在光栅模式下采样 Ray Query 深度图曾经导致 DeviceLost
 > 旧代码没有区分模式，总是绑定 Ray Query 的线性深度图给 SSAO/DOF；在光栅模式下那张图从未被写入，读到未初始化内存，最终在 Sponza 上设备丢失。现在强制按模式选来源。任何从后处理采样深度的代码，都必须先问“这一帧是谁写的深度”。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 主教程 [Depth buffering](https://docs.vulkan.org/tutorial/latest/07_Depth_buffering.html) 只要求深度；[Multisampling](https://docs.vulkan.org/tutorial/latest/10_Multisampling.html) 又会增加对采样深度/覆盖的理解。SimpleEngine 的 SSAO 没有完整的 G-Buffer，只有深度附件（Ray Query 路径是线性深度图）；它从深度反投影位置，再用屏幕导数求法线。这是“少存数据但更敏感”的取舍。

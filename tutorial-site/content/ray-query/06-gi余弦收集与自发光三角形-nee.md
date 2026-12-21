@@ -42,8 +42,6 @@ GI 收集的射线同时可以统计“有多少条打中了遮挡”，形成�
 > [!NOTE] TAA 与 GI 累积是不同的路径
 > `ray_query.slang` 里还有 `taaEnabled / taaBlend / taaHistoryValid` 的 TAA resolve 代码，但**当前主渲染器把这些字段置 0**（见 `renderer_rendering.cpp` 的 GI 块），所以生效的是 GI 自己的时间累积 + à-trous，而不是 TAA。不要因为看到 TAA 代码就认为画面启用了时域抗锯齿；实际抗锯齿是共享后处理的 FXAA。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方主教程的 [Ray tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 只到基础射线；GI 的采样与降噪是高级主题。[Ray Query Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Rendering.html) 展示了在 compute 中组织追踪的参考。这里的 GI 是一次漫反射弹射的余弦半球收集 + 自发光三角形 NEE，不是完整路径追踪。

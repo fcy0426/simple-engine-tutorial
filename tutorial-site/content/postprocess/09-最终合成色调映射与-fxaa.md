@@ -94,8 +94,6 @@ FXAA 在每个像素上读取 3×3 邻域的 luma：
 > [!OPTIONAL] Ray Query 里的 TAA resolve 目前没有启用
 > Ray Query 主 shader 内有亚像素抖动、历史重投影、用历史 alpha 存深度做去遮挡判断的 TAA resolve 代码，但渲染器在填充 Ray Query UBO 时写死了 `ubo.taaEnabled = 0`、`taaBlend = 0`、`taaHistoryValid = 0`，也没有对应的 UI 开关。这是一条保留但未接入的路径，不要把它算进当前画面质量。实际生效的抗锯齿是两条路径共享的最终合成 FXAA。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Multisampling](https://docs.vulkan.org/tutorial/latest/10_Multisampling.html) 与 [Swap chain recreation](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/04_Swap_chain_recreation.html) 讲采样/输出格式。最终合成要做 HDR→LDR 的 tonemap 和边沿抗锯齿；本页还区分了真实使用的 bloom_composite.slang 与名字相近的回退 composite。

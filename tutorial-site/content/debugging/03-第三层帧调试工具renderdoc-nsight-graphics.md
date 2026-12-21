@@ -29,8 +29,6 @@ summary: 从 RenderDoc 官网 下载对应平台的版本，安装后使用 Laun
 - **GPU Trace**：查看各 pass 在 GPU 时间线上的占用、带宽与性能瓶颈；
 - **Crash Dump Inspector**：打开发动机 Aftermath 生成的 GPU 崩溃转储（见下文 DeviceLost 部分）。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Debugging and RenderDoc](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Tooling/03_debugging_and_renderdoc.html) 教从帧中检查资源/绑定/绘制；本页把 RenderDoc/NSight Graphics 放在日志、验证层之后。先修是能理解 command buffer/descriptor 和 gpu 状态。

@@ -21,8 +21,6 @@ sources:
 ---
 这一章把“引擎内部”接到“做内容的人”这一侧：工程如何被找到、资源如何进入场景、修改何时落盘、以及为什么游戏逻辑可以是 JSON 而不是散落在 C++ 里的 `if (state == ...)`。
 
-<!-- depth-expansion-v2 -->
-
 ## 章导读：让编辑器只发请求，让数据自己说话
 
 官方 [Input handling](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/GUI/03_input_handling.html)、[Event systems](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Engine_Architecture/06_event_systems.html) 与 [Scene rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Loading_Models/07_scene_rendering.html) 为“面板、事件与场景”提供了基础；[Scene graph hierarchy](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Scene_Graph_Hierarchy/01_introduction.html) 讲场景层级。这一章是把这些概念落进一个会真的导入资产、保存工程、加载规则的编辑器：工程是目录（01），AssetRegistry 浏览器只读（02），资源走单线程导入队列（02），会话脏标记与退出保存（03），玩法数据/规则（04），从 UI 到落盘（05），观察与测试入口（06）。这说明为什么“加一个面板”不只是画 ImGui——你还得接资源生命周期、帧边界与持久化。

@@ -74,8 +74,6 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 > [!NOTE] 拾取为什么要带实例
 > 因为编辑器的变换单位是“实体 × 实例矩阵”。Bistro 里一把椅子可能只是某个大 mesh 的一个实例。如果选择不感知实例，Gizmo 就只能挂在实体原点——而实例化网格的实体原点和几何体常常相隔很远，表现为“手柄卡在世界原点/无法移动”。现在 Gizmo 锚点优先用命中实例的世界矩阵；命中点只在非实例网格上作为回退。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Ray tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 与 [Ray Query Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Rendering.html) 给射线/加速结构的基础；本页把 Ray Query 用于“鼠标 Ctrl+左键选中实例”。先修是 pick_ray shader 的屏幕坐标→射线、instance ID 和 CPU 回退。

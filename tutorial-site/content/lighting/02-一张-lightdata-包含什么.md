@@ -28,8 +28,6 @@ sources:
 
 共同使用。这就是为什么改了灯的颜色，两条路径会同时响应。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Push constants](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/03_push_constants.html) 与 [Descriptor layout and buffer](https://docs.vulkan.org/tutorial/latest/05_Uniform_buffers/00_Descriptor_set_layout_and_buffer.html) 先讲单个光源常量的传递。本页的 LightData 是整张光源数组的 GPU 格式；它必须在光栅 PBR、Ray Query、GI 等多处被读懂，因此字段布局是一份双方 ABI。

@@ -20,8 +20,6 @@ sources:
 
 下一章从单个表面转向整个场景：灯光提取、Forward+、IBL 和统一阴影。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Descriptor layout and buffer](https://docs.vulkan.org/tutorial/latest/05_Uniform_buffers/00_Descriptor_set_layout_and_buffer.html) 讲从 UBO/描述符上传常量的基本做法；本页是把同一原则扩展成贯穿 PbrParam、Material、CPU/GPU 结构、两条 shader 与 UI 的“加字段”流程。先修是结构体对齐、`static_assert` 和材质表。

@@ -120,8 +120,6 @@ void main(uint3 dispatch_thread_id : SV_DispatchThreadID)
 - Ray Query：每帧用 `refitSkinnedBLAS()` 从同一个输出缓冲 refit BLAS；
 - 调试叠加层：直接以 `SV_VertexID` 读同一缓冲画骨点/热力图，不需要第二份数据。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Compute skinning](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Skeletal_Compute_Skinning/03_compute_skinning.html) 与 [Shared vertex buffer](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Skeletal_Compute_Skinning/04_shared_vertex_buffer.html) 直接对应本页：dispatch 混合骨骼，再让图形与加速结构使用同一顶点结果。先修是 storage buffer、shader binding、compute 同步。

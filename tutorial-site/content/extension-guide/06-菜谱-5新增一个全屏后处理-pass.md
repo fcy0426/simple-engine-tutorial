@@ -80,8 +80,6 @@ void PostProcessManager::createPipelines()
 }
 ```
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Multisampling](https://docs.vulkan.org/tutorial/latest/10_Multisampling.html) 与 [Descriptor layout](https://docs.vulkan.org/tutorial/latest/05_Uniform_buffers/00_Descriptor_set_layout_and_buffer.html) 有全屏/图像处理基础；本页讲在 PostProcessManager 中按现有全屏 pass 添加一个 pass 的流程。先修是 FullscreenPass、目标、布局转换、参数路径。

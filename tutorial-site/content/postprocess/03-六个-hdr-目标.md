@@ -20,8 +20,6 @@ summary: PostProcessManager::init() 创建 6 个 R16G16B16A16_SFLOAT 目标（�
 > [!WHY] 为什么不用一个通用的“全屏后处理链”抽象（比如后处理图）
 > 这些 pass 的顺序与共享数据是有依赖的：SSAO 的结果要先于 DOF，运动模糊必须作用在用户最终看到的锐利图像上，Bloom 要在它们之后、色调映射之前。把它们显式写成一个线性序列，比引入一个只服务五个固定 pass 的图系统更容易调试；每次只换一个 sharpView 与目标，状态都在眼前。未来需要更复杂的分支（如 TAA 插入位置）再抽象也不迟。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Descriptor layout](https://docs.vulkan.org/tutorial/latest/05_Uniform_buffers/00_Descriptor_set_layout_and_buffer.html)、[Depth buffering](https://docs.vulkan.org/tutorial/latest/07_Depth_buffering.html) 说明图像/深度资源；这张六个 HDR 目标表是本引擎自己选择的中间图像布局。读它前先理解 `R16G16B16A16_SFLOAT` 与 linear sampling、颜色附件布局。

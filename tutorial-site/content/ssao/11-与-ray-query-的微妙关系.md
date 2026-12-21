@@ -41,8 +41,6 @@ Ray Query 的 GI 默认关闭并非“没有实现”，而是因为一帧的漫
 - 只开 GI，观察间接光是否只出现在受光面附近，并确认 `giStrength` 改变时整体亮度应随之变化；
 - GI + SSAO 同时开时，确认你能分辨哪一部分来自 AO（尤其是平面上的微弱压暗）以及哪一部分来自间接光。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Ray tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 与 [Ray Query Reflections and Transparency](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Reflections_and_Transparency.html) 告诉我们可以用真实射线做间接光/阴影；本页讨论：已经有光线查询时，为什么还保留 SSAO？它们是成本与质量不同的层级，而不是互相替代的同名功能。

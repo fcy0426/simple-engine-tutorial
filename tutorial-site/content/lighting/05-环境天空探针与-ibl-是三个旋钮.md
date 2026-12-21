@@ -102,8 +102,6 @@ HDR 探针自己的 mip 链来自盒式滤波，不能直接当“按粗糙度�
 
 各向异性材质的弯曲反射、清漆的第二层环境反射、绒毛的环境边缘光都在第 5 章里讲过；它们与主 IBL 使用同一个立方图，只是方向与 mip 不同。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Lighting Integration](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/05_vulkan_integration.html) 讲 IBL；[Mipmaps](https://docs.vulkan.org/tutorial/latest/09_Generating_Mipmaps.html) 解释预过滤级。SimpleEngine 的环境状态有三个独立旋钮：天空呈现、HDR 探针纹理和 IBL 是否启用。本页要把它们各自改变什么说清楚，别把它们混成一个“环境光”滑杆。

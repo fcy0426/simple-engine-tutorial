@@ -70,8 +70,6 @@ float4 PSMain(VSOutput input) : SV_TARGET
 
 字体图集上传为单独的 `R8G8B8A8_UNORM` 图像，配采样器和单个 descriptor set，最终由 ImGui shader 采样。面板缩放通过 `content_scale` 调整字体与间距，避免高 DPI 下文字发虚。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [GUI: Vulkan integration](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/GUI/05_vulkan_integration.html) 和 [ImGui setup](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/GUI/02_imgui_setup.html) 会展示 renderer backend 的常规流程。本引擎没用 imgui_impl_glfw/vulkan，而是自行实现事件注入、字体/顶点/索引上传、绘制命令绑定；先修是 ImGui 绘制数据结构与 Vulkan 描述符/管线。

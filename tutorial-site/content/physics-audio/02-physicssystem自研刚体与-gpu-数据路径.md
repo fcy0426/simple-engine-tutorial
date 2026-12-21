@@ -7,7 +7,7 @@ summary: src/physics/physics_system.h 定义了一个抽象 RigidBody 接口，�
 sources:
   - src/physics/physics_system.h:44-154, 215-500
   - shaders/physics/physics.slang:21-30, 79-95, 130-177, 218-278, 358-740
-  - src/core/engine.cpp:4524-4531
+  - src/core/engine.cpp:4527-4534
 ---
 `src/physics/physics_system.h` 定义了一个抽象 `RigidBody` 接口，支持位置、旋转、缩放、质量、弹性、摩擦、力/冲量、线速度/角速度和运动学模式，以及碰撞形状枚举 Box / Sphere / Capsule / Mesh。`PhysicsSystem` 的职责是：
 
@@ -20,7 +20,7 @@ sources:
 
 Engine 在 `Update` 里用它处理旧有/全局刚体系统，调用带一个单调递增的 timeline 值；这使物理完成可以与渲染的 timeline semaphore 对齐，也方便后面的 GPU 物理路径同步。物理缓冲和实例数据的更新走 `MemoryPool`/映射内存，不存在每帧 `vkQueueWaitIdle`。
 
-```cpp title="src/core/engine.cpp（第 4524–4531 行：PhysicsSystem 更新）"
+```cpp title="src/core/engine.cpp（第 4527–4534 行：PhysicsSystem 更新）"
 	// Derive the next frame's base timeline value from the renderer's CURRENT timeline
 	// to avoid races where Render advanced farther than our "next" snapshot.
 	uint64_t currentTimeline = renderer ? renderer->GetCurrentTimelineValue() : 0;
@@ -145,8 +145,6 @@ void IntegrateCS(uint3 dispatchThreadID : SV_DispatchThreadID) {
 
 > [!OPTIONAL] 同文件里还有未接线的约束 kernel
 > `physics.slang` 还定义了 `ConstraintSolveCS` 与 binding 5，但宿主当前只创建并 dispatch `IntegrateCS / BroadPhaseCS / NarrowPhaseCS / ResolveCS` 四个管线，没有创建约束求解管线，也没有在 `SimulatePhysicsOnGPU()` 中绑定约束缓冲或 dispatch 它。请把它当成扩展点，不要当作现有物理功能。
-
-<!-- depth-expansion-v2 -->
 
 ## 从官方教程走到这一页
 

@@ -17,8 +17,6 @@ sources:
 ---
 SimpleEngine 有两套渲染实现，但只有**一条世界**：同一批实体、同一组灯光、同一份材质、同一个编辑器。两条路径只是“把一个像素变成颜色和深度”的方法不同；在这之后，它们必须收敛到相同的颜色空间、相同的深度约定和相同的后处理链。
 
-<!-- depth-expansion-v2 -->
-
 ## 章导读：两条路径，不是一个开关
 
 官方课程把 [Forward / Forward+ / Deferred](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Forward_ForwardPlus_Deferred.html)、[Forward+ Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/ForwardPlus_Rendering.html) 和 [Ray Query Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Rendering.html) 分在不同模块里；在主教程的 [Ray tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 里，光追又是一套独立管线。SimpleEngine 把光栅 Tiled-Forward+ 与内联 Ray Query 放进同一个引擎，并要求大多数可见功能在两条路径上都有对应。这让你同时看到：哪些是共享的（实体、材质、灯光、后处理、编辑器），哪些是必须各自实现的（可见性、材质访问、二次射线与透明）。

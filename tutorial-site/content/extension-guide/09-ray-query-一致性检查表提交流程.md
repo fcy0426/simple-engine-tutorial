@@ -32,8 +32,6 @@ summary: Ray Query 一致性检查表不是形式清单，而是提交前的双�
 
 最后，不要只勾“做过”，在提交说明里留下对应的截图、日志或命令输出。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [CI/CD](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Tooling/02_cicd.html) 与 [Ray Query Reflections](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Reflections_and_Transparency.html) 提供了检查工具与光追示例；本页不是新算法，而是让提交时必然过双路径检查的流程。

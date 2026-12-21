@@ -20,8 +20,6 @@ sources:
 ---
 前面的章节解释“现在是怎么工作的”；这一章回答“如果我要加东西，应该按什么顺序改”。SimpleEngine 的代码量大，但多数扩展都遵循同一组契约：**数据放在数据层，状态在帧边界改，GPU 数据经安全点上传，两条路径都验收。**
 
-<!-- depth-expansion-v2 -->
-
 ## 章导读：把“看懂”变成“安全地改得动”
 
 官方 [Architectural patterns](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Engine_Architecture/02_architectural_patterns.html)、[Event systems](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Engine_Architecture/06_event_systems.html) 与 [ImGui setup](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/GUI/02_imgui_setup.html) 的很多原则，在本章被转成实际“菜谱”。这会反复遇到一个框架：**先问唯一消费者、生效时机、两条路径和验收证据**（01）；然后依次是场景数据（02）、渲染开关（03）、材质参数（04）、编辑器面板（05）、全屏 pass（06）、Ray Query 动态几何（07）。08 的架构红线把“何时不能改”集中起来；09/10 讲提交前的双路径检查与最低验收命令；11 是操作习惯总结。先修是帧边界、描述符/UBO、GPU 资源生命周期和编辑器的输入顺序。

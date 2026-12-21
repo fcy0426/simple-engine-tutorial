@@ -117,8 +117,6 @@ void CalculateAngles(float3 sourceDir, float3 listenerForward, float3 listenerUp
 > [!NOTE] 音频代码的边界
 > 这不是一个成熟的商用音频中间件：没有 HRTF 数据集质量保证、没有遮挡/混响空间（除了 shader 参数里的简单混响混合）、WAV 解析器也相对简单。角色与场景中的调试 ping 源才是主要演示内容。修改时优先保证“不阻塞主线程、听者与相机同步、失败不崩”。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Audio basics](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Subsystems/02_audio_basics.html) 与 [Vulkan audio](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Subsystems/03_vulkan_audio.html) 提供音频设备/缓冲基本知识；本引擎选用 OpenAL Soft 作为播放后端，并在其上接入 HRTF 预处理。先修是采样率/声源/监听者/双耳空间化。

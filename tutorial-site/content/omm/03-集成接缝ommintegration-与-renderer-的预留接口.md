@@ -61,8 +61,6 @@ Get-ChildItem src -Recurse -File | Select-String -Pattern "useOpacityMicromapSha
 
 以上是架构层面的建议，不代表仓库已自动完成这些步骤；按你的扩展设计调整线程与加载顺序时，特别注意 AS 构建的安全点与资源生命周期。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方课程 [Implementation overview](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Courses/Opacity_Micromaps/05_implementation_overview.html) 描述从课程 builder 到引擎的接线；本页对照 OmmIntegration 和 Renderer 的预留 provider 接口，说明“有接缝”和“已接线”的区别。先修是 BLAS 构建回调/实例创建。

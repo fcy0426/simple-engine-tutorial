@@ -21,8 +21,6 @@ sources:
 ---
 光照在引擎里不是一个单独的“光照 Pass”，而是三条汇合的数据流：**逐帧灯光列表、统一阴影算法、环境探针**。它们在 Raster 与 Ray Query 中使用不同的执行方式，但输入必须是同一份。
 
-<!-- depth-expansion-v2 -->
-
 ## 章导读：把灯、阴影、环境放进同一套光
 
 官方 [Lighting and Materials](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/01_introduction.html) 从经典光照模型讲到实现；[Shadows](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/07_shadows.html) 用阴影贴图；[Forward+ Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/ForwardPlus_Rendering.html) 讨论灯多时怎样分块；[Ray tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 则给 TLAS 与光追。这一章把四者接起来：先从资产与场景提取灯（01），认清 GPU 的 LightData（02），看四种灯如何统一求直接光（03），再把阴影从“太阳专用”变成共享的 TLAS 可见性（04），最后用 SceneEnvironment/IBL 处理环境（05）、用两个一致性检查（06）和排障顺序（07）收束。

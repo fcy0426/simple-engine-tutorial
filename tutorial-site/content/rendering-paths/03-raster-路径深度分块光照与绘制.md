@@ -47,8 +47,6 @@ PBR 的管线有两个变体：
 
 天空盒的开关同样只有一个来源：`ApplyEnvironment()` 决定是 HDR 立方图还是程序化天空；光栅天空盒与 Ray Query 的 `SampleEnvironment` 共用同一套环境状态，避免“相机看到的天空”和“逃逸射线采样到的天空”不是同一片。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Forward+ Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/ForwardPlus_Rendering.html) 与 [Forward / Forward+ / Deferred](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Forward_ForwardPlus_Deferred.html) 解释了为什么把光源分到屏幕 tile 里；主教程的 [Command buffers](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/03_Drawing/01_Command_buffers.html) 则说明绘制命令如何录制。本页把这些基础拉到本引擎的 Forward+ 剔除与每帧 draw 组织。

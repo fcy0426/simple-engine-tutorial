@@ -64,8 +64,6 @@ float evaluateShadowVisibility<T : IShadowTracer>(T tracer, ShadowSample s)
 > [!WARNING] 半透明物体的阴影
 > TLAS 实例会按材质设置 `FORCE_NO_OPAQUE`：玻璃、透射或混合材质的实例不强制作为不透明遮挡。阴影射线遇到它们不会提交为普通三角形命中，因此窗玻璃不会投出整块实心黑。这个策略与 Ray Query 的 alpha 处理保持一致；但这也意味着半透明材质的阴影在物理上只是近似。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Shadows](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/07_shadows.html) 介绍传统 shadow map；主教程 [Ray tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 则是 TLAS/加速结构。SimpleEngine 的太阳与点/聚光阴影当前都经 TLAS 求交，不再走阴影贴图；官方教程的阴影贴图章节正好是理解“为什么改走光追”的对照。

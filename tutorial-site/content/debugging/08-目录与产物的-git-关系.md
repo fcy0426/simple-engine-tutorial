@@ -36,8 +36,6 @@ out/
 > [!TIP] 环境相关文件
 > 不要把带本机盘符、用户名或绝对路径的配置文件提交；它们会让其他机器上的构建直接失败，也会在 diff 里泄漏本机环境信息。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [CI/CD](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Tooling/02_cicd.html) 与 [Extensions](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Tooling/05_extensions.html) 强调构建产物/环境可重复；本页处理 logs/crashes/captures 等运行证据不能入库的实践。先修是 Git 忽略规则和“源资产 vs 生成物”。

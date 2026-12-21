@@ -51,8 +51,6 @@ height 槽是 PBR 管线自带的引擎扩展，而不是 `KHR_texture_transform
 - 片元用 `SV_IsFrontFace` 判断当前看到的是否背面，背面时翻转几何法线与切线基；
 - 双面物体不参与深度预通道，否则共面的背面卡片在预通道就输掉等深测试，出现“只显示一半”。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Texture mapping: Images](https://docs.vulkan.org/tutorial/latest/06_Texture_mapping/00_Images.html)、[Combined image sampler](https://docs.vulkan.org/tutorial/latest/06_Texture_mapping/02_Combined_image_sampler.html) 与 [GLTF/KTX2](https://docs.vulkan.org/tutorial/latest/15_GLTF_KTX2_Migration.html) 教你把图像和采样器交给 shader；本页处理的是更多“非纹理字段”：glTF 的 `Material` 默认值、KHR`_material` 扩展与槽位缺省。先修是 glTF 的 JSON 结构和图像加载的基本流程。

@@ -68,8 +68,6 @@ glfwSetFramebufferSizeCallback → WindowResizeCallback  → resizeCallback(w, h
 
 这条链的职责边界是：Platform 只翻译并派发事件，Engine 决定事件归谁，具体消费者（相机、角色、Gizmo、ImGui）不直接读 GLFW。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Window surface](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/01_Presentation/00_Window_surface.html) 先讲窗口/平台；[GUI: Input handling](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/GUI/03_input_handling.html) 讲输入怎样到达 UI。本页的特别之处是这里用 GLFW 回调 → Platform → Engine 的显式链，且 ImGui 的 Ctrl 状态不可靠地只反映上一帧，所以 Engine 自己记录 `ctrlHeldDown`。

@@ -18,8 +18,6 @@ sources:
 ---
 材质是渲染器里最容易“看起来很多、实际很乱”的部分：glTF 规范、扩展、资产默认值、编辑器覆写、光栅描述符集、光追材质表、push constant 限制、纹理热替换……每个环节都在改同一块表面的数据。这一章只抓主线：**一份数据如何被解析、覆写、打包，最后在两套 shader 里得到一致的公式。**
 
-<!-- depth-expansion-v2 -->
-
 ## 章导读：从 glTF 字段到屏幕上的能量
 
 官方 [PBR Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Loading_Models/05_pbr_rendering.html)、[Lighting Models](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/02_lighting_models.html) 和 [GLTF/KTX2](https://docs.vulkan.org/tutorial/latest/15_GLTF_KTX2_Migration.html) 分别介绍了材质、光照模型和资产格式；官方示例停在“一个模型用几个纹理与参数渲染”。这一章把一个材质从 glTF 到屏幕上颜色的全部路程拆开：资产字段是什么、场景覆写怎样叠加、CPU 怎样把数据放进 128 B push constant 和逐实体 UBO、shader 怎样采样并求 BRDF，以及各向异性/清漆/绒毛/透射这些扩展各自的边界。

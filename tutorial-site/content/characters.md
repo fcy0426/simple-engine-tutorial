@@ -23,8 +23,6 @@ sources:
 
 角色管线是 SimpleEngine 里耦合最多的子系统之一：它同时读 glTF、驱动动画、向物理提交由自身顶点构成的碰撞凸包、在 GPU 上做形变、给光栅提供顶点缓冲、给 Ray Query 提供可 refit 的 BLAS，还要让第一/第三人称相机和编辑器面板保持一致。理解它的最好方式不是逐个文件读，而是记住**所有权分层**与**每帧的固定顺序**。
 
-<!-- depth-expansion-v2 -->
-
 ## 章导读：角色是“数据 + 两台机器”的合作
 
 官方 [Advanced glTF](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/introduction.html) 课程把骨骼蒙皮、物理、程序化动画分开讲；[Animations](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Loading_Models/08_animations.html) 从加载模型的角度接入动画。SimpleEngine 的角色是这些内容的工程组合：glTF 骨架与蒙皮权重、CPU 姿态图求值、GPU compute 蒙皮、Jolt CharacterVirtual/布娃娃、第三人称相机，以及编辑器请求/持久化。任何一个环节只懂局部，都会在“角色不动”“悬空”“T-pose”“对象被销毁”之间迷路。先修是 glTF、骨骼层级、矩阵、GPU compute、Jolt 碰撞以及帧边界。

@@ -65,8 +65,6 @@ auto hull_result = hull_settings.Create();
 > [!DANGER] 给“看起来同一个”的物体施力前先看世界
 > 例如爆炸：Engine 的 `ApplyRadialImpulse` 可能走旧 `PhysicsSystem`，而角色和道具活在 CharacterSystem 的 `JoltPhysicsWorld`。正确做法是同时/分别通知相关世界，并确认该物体由谁拥有；否则日志与画面不一致。这是本仓库里非常有代表性的一类“架构债”——在写新功能前先读注释和调用链。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [glTF Physics Integration](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Physics_Integration/01_introduction.html) 与 [Physics basics](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Subsystems/04_physics_basics.html) 讲碰撞体/约束/角色/布娃娃；本页是 Jolt 的具体接入：静态三角形、CharacterVirtual 凸包、位置驱动道具、布娃娃与自碰撞过滤。

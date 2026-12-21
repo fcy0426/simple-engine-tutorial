@@ -17,8 +17,6 @@ sources:
 ---
 粒子看起来像是“渲染里的小问题”，但要让雪、雨、火星、烟、爆炸在同一个引擎里同时工作，还要对帧率、光照和光追模式友好，就需要一套清晰的数据流。SimpleEngine 的粒子系统采用一个很干净的设计：**CPU 只负责发射器配置与提交，GPU 负责每个粒子的生命周期、积分、billboard 展开与绘制；唯一从 GPU 回到 CPU 的数据是每个发射器的质心，用来驱动点光源。**
 
-<!-- depth-expansion-v2 -->
-
 ## 章导读：把粒子当作数据流，而不是一堆 sprite
 
 官方主教程的 [Compute shader](https://docs.vulkan.org/tutorial/latest/11_Compute_Shader.html) 是这里最直接的先修：storage buffer、dispatch、原子/归约；[Vertex input description](https://docs.vulkan.org/tutorial/latest/04_Vertex_buffers/00_Vertex_input_description.html) 和 [Vertex buffer creation](https://docs.vulkan.org/tutorial/latest/04_Vertex_buffers/01_Vertex_buffer_creation.html) 支撑实例化 billboard，[Multiple objects](https://docs.vulkan.org/tutorial/latest/16_Multiple_Objects.html) 让你熟悉实例数据。SimpleEngine 的粒子系统是一条闭合数据流：JSON emitter → GPU 粒子池（64 B/粒子）→ compute 更新 → vertex/fragment billboard → Raster/Ray Query 合成；特殊一点的是用子组归约回读质心，来驱动一盏点光。

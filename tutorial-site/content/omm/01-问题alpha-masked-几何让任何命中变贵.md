@@ -22,8 +22,6 @@ Ray Query 没有 any-hit shader。对于带 alpha 遮罩的植被、铁栅栏、
 > [!NOTE] 为什么它特别适合本引擎
 > 本引擎的光栅阴影与 Ray Query 阴影都走 TLAS 查询，且阴影是 Bistro/Sponza 这类多植被场景的大头开销。OMM 不改变材质外观，也不要求 shader 重写光影算法；它只优化“求交结果”，理论上与 Raster/Ray Query 的共享阴影算法天然兼容。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 Opacity Micromaps 课程从 [Introduction](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Courses/Opacity_Micromaps/00_introduction.html) 开始，[The shadow problem](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Courses/Opacity_Micromaps/01_the_shadow_problem.html) 与 [Why alpha testing is expensive](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Courses/Opacity_Micromaps/02_why_alpha_testing_is_expensive.html) 正好解释这一页：Ray Query 没有 any-hit shader，遇到 alpha-masked 三角形要在候选循环里采纹理。先修是 Ray Query 候选、alpha 纹理与 TLAS。

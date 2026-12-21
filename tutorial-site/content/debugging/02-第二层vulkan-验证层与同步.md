@@ -17,8 +17,6 @@ Debug 构建通过 `ENABLE_VALIDATION_LAYERS` 开启 `VK_LAYER_KHRONOS_validatio
 > [!DANGER] 不要用“关验证层”掩盖问题
 > 同步/布局/描述符错误在开发卡上可能“恰好能跑”，在别的驱动上表现为花屏、黑屏或 DeviceLost。验证层报错应被当成必须解释的异常；只有确认是驱动/层版本差异的已知无害提示才可忽略，并应在代码注释或日志里写清楚。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Validation layers](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/00_Setup/02_Validation_layers.html) 讲如何打开验证层；[Synchronization](https://docs.vulkan.org/tutorial/latest/Synchronization/introduction.html) 把现代同步（timeline、barrier、queue ownership）系统化。本页是把同步校验当作诊断层，而不是只求“能运行”。

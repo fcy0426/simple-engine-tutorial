@@ -18,12 +18,10 @@ sources:
   - src/audio/audio_system.cpp:937-1244, 1341-1474, 1941-2004
   - src/render/renderer_compute.cpp:1-658
   - shaders/audio/hrtf.slang:1-262
-  - src/core/engine.cpp:1591-1595, 4328-4328, 4524-4550, 4607-4660
-  - src/core/engine.cpp:4524-4531
+  - src/core/engine.cpp:1594-1598, 4331-4331, 4527-4553, 4610-4663
+  - src/core/engine.cpp:4527-4534
 ---
 引擎里同时存在两个物理世界：一个自研的 PhysicsSystem，一个 CharacterSystem 持有的 Jolt 世界。它们各自负责什么、为什么不能互相“推”、角色的 CharacterVirtual 用什么形状、OpenAL 流式播放与 HRTF compute 如何工作，都在这一章。
-
-<!-- depth-expansion-v2 -->
 
 ## 章导读：两个物理世界与一套声音
 

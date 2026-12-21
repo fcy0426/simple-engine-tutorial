@@ -97,8 +97,6 @@ else
 > [!NOTE] ImGui 的“一帧”横跨 Update 与 Render
 > `ImGuiSystem::NewFrame()` 在 `Engine::Update()` 里调用，各个面板的绘制代码也在这时执行（记录 draw list 并发请求）；真正把 draw list 变成 GPU 命令的 `ImGuiSystem::Render()` 则在 `Renderer::Render()` 的最后。因此“渲染开关”在面板里改动后，同一帧稍后的 `ApplyRenderFeatures()` 就能读到；而 `CharacterSystem::update()` 在面板绘制之前已运行，它的 spawn/despawn 请求要到下一帧才会被应用。判断一个 UI 修改何时生效，要看对应消费者排在面板绘制之前还是之后。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 官方 [Rendering Pipeline](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Engine_Architecture/05_rendering_pipeline.html) 先讲 command buffer 的录制、提交与等待，并把渲染流程拆成可管理的阶段；本页面对的是一个超过数千行、仍在同一个函数里的实现。读它时应先把“多阶段”当作章节的索引，而不是试图一次记住所有变量。

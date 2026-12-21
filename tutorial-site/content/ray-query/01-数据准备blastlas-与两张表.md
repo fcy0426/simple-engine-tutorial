@@ -74,8 +74,6 @@ struct GeometryInfo {
 > [!DANGER] 这里有一个真实的一致性风险
 > 命中点的“几何位置”来自加速结构/当前 refit 后的 BVH，而“属性读取”来自 buffer device address 指定的缓冲。两者若是同一网格的静置版本，命中会出现在正确位置但法线/UV 属于静置姿态。读这段代码时请以实际构建路径为准，不要仅因“角色能投出影子”就认为二次射线属性一定正确。
 
-<!-- depth-expansion-v2 -->
-
 ## 从官方教程走到这一页
 
 主教程 [Ray tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 的 TLAS/BLAS 是这里的基础；[Ray Query Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Rendering.html) 展示在引擎里怎么给实例写 geometry。本页把每次重建时的 BLAS/TLAS 与两张实例属性表对齐起来，先修是加速结构的 instance/geometry 字段。

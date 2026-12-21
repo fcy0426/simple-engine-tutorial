@@ -18,8 +18,6 @@ sources:
 
 SimpleEngine 的 SSAO 是一个很有意思的案例：它经历了“没有法线 → 误判掠射面 → 深度约定用了 Vulkan 的 [0,1] 而不是引擎实际的 GL 投影 → 光栅模式下整项几乎不起作用”这条完整的踩坑链。最后留下的实现是一个教科书式的屏幕空间半球核，但它对深度约定的处理非常值得细看。
 
-<!-- depth-expansion-v2 -->
-
 ## 章导读：从深度开始的“接触阴影”
 
 官方主教程并没有 SSAO 专章；它的 [Depth buffering](https://docs.vulkan.org/tutorial/latest/07_Depth_buffering.html) 给出深度缓冲，[Lighting implementation](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/04_lighting_implementation.html) 给出发光与 BRDF，[Multisampling](https://docs.vulkan.org/tutorial/latest/10_Multisampling.html) 解释覆盖采样。SSAO 就是把这些基础拼成一个屏幕空间近似：**用当前帧深度重建位置/法线，在半球里取方向，把样本投回屏幕比较遮挡，再模糊并乘到颜色上**。LearnOpenGL 的 [SSAO 章节](https://learnopengl.com/Advanced-Lighting/SSAO) 可作为另一门教程的对照，但它的实现/约定不应当作本仓库的源码。
