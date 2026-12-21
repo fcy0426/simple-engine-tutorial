@@ -25,3 +25,27 @@ summary: 当 GPU 端异常（TDR、越界访存、同步死锁等）发生时，
 
 > [!DANGER] 先分清 DeviceLost 与普通崩溃
 > CPU 空指针/栈溢出会直接终止进程且没有 `VK_ERROR_DEVICE_LOST`；DeviceLost 往往有延迟（提交后几帧才报），因此“最后一行日志”不一定是原因。用 Aftermath checkpoint、RenderDoc 的队列标记和 timeline 信号量值交叉定位。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Crash minidump](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Tooling/04_crash_minidump.html) 与 [Synchronization](https://docs.vulkan.org/tutorial/latest/Synchronization/introduction.html) 有崩溃/同步基础；本页的 Aftermath 是 NVIDIA 设备丢失的额外 GPU 诊断。先修是 device lost 的常见原因（越界、超时、同步死锁等）。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **只查日志/验证层**：快速，但 device lost 常无直接 Vk 错误点；
+> - **Aftermath GPU dump（本页）**：可看到异常 GPU 状态/位置（支持时），需要 NVIDIA 工具/SDK 且非万能；
+> - **RenderDoc/重放**：能看 draw，但一些越界/挂起可能抓不到或不支持。
+>
+> **为什么本引擎没有采用、会遇到什么**：Aftermath 是否启用取决于 SDK/平台；转储可能不完整/不适用于所有错误，符号也可缺失。Device lost 还可能由驱动 bug/其它程序导致；不要仅凭 dump 就断言根因。当前没有在设备丢失时自动重建 device 的完整恢复路径。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以在受影响环境收集 dump、同步告警和最小复现；建立“哪些 device lost 可恢复/重建设备”的流程，需要资源与状态重建。当前没有自动恢复。
+
+## 读完自检
+
+- 为什么 device lost 后通常不能继续用旧的 device 资源？
+- Aftermath 能提供什么，而不能提供什么？

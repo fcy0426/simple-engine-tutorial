@@ -60,3 +60,27 @@ Get-ChildItem src -Recurse -File | Select-String -Pattern "useOpacityMicromapSha
 > 6. 用截图对比 any-hit 回退与 OMM 路径，阴影边缘不应发生明显变化（UNKNOWN 区域必须仍得到近似正确的 alpha）。
 
 以上是架构层面的建议，不代表仓库已自动完成这些步骤；按你的扩展设计调整线程与加载顺序时，特别注意 AS 构建的安全点与资源生命周期。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方课程 [Implementation overview](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Courses/Opacity_Micromaps/05_implementation_overview.html) 描述从课程 builder 到引擎的接线；本页对照 OmmIntegration 和 Renderer 的预留 provider 接口，说明“有接缝”和“已接线”的区别。先修是 BLAS 构建回调/实例创建。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **在 BLAS 构建处直接硬编码 OMM**：少一层抽象，但使普通路径和可选 OMM 耦合；
+> - **provider 回调 + OmmIntegration（本页设计）**：把 pNext 构造隔离到模块；若 mainline 没注册 provider，则没有效果；
+> - **运行时独立插件**：可装/卸载，但生命周期/线程/GPU 资源复杂。
+>
+> **为什么本引擎没有采用、会遇到什么**：OmmIntegration 的 init/shutdown/buildMicromaps 有明确调用顺序；mainline 没有创建它，也没有注册 provider，所以 pNext 实际为空。接口里仍有旧注释/签名不一致之类的漂移；要把模块接上需要处理初始化时机、纹理上传完毕、场景切换与释放顺序。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以按“init→buildMicromaps→shutdown”接入一个真正的生命周期，并在场景变化时重建/取消；还要补失败回退与统计。当前没有。
+
+## 读完自检
+
+- 如果 provider 没注册，Render Query 的 BLAS 几何会带 micromap 的 pNext 吗？
+- 为什么 OmmIntegration 的创建时机要早于首次 BLAS？

@@ -119,3 +119,27 @@ void main(uint3 dispatch_thread_id : SV_DispatchThreadID)
 - 光栅：顶点输入绑定 `draw_vertex_buffer(mesh, fallback)`；
 - Ray Query：每帧用 `refitSkinnedBLAS()` 从同一个输出缓冲 refit BLAS；
 - 调试叠加层：直接以 `SV_VertexID` 读同一缓冲画骨点/热力图，不需要第二份数据。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Compute skinning](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Skeletal_Compute_Skinning/03_compute_skinning.html) 与 [Shared vertex buffer](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Skeletal_Compute_Skinning/04_shared_vertex_buffer.html) 直接对应本页：dispatch 混合骨骼，再让图形与加速结构使用同一顶点结果。先修是 storage buffer、shader binding、compute 同步。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的常见做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **CPU/顶点 shader 里线性蒙皮**：不额外占 compute；每帧大量顶点/多实例时昂贵，Ray Query 侧还要单独读。
+> - **GPU compute 写共享顶点缓冲（本引擎）**：一次蒙皮后 Raster 与 BLAS refit 共用；要处理 barrier、顶点格式与变形 BVH。
+> - **仅加速结构前在 CPU 重新计算，或每路径单独蒙皮**：可行但会重复或不同步；这不是当前主线。
+>
+> **为什么本引擎没有采用、会遇到什么**：共享缓冲减少重复但增加同步与阶段依赖：蒙皮 dispatch 必须在绘制/TLAS refit 前；morph、权重与 GPU buffer 内容必须一致。当前没有异步/并行蒙皮；变形后 BLAS 更新方式受 BVH 类型影响。把同一缓冲同时读写的 hazard 需要重点检查。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可将蒙皮 dispatch 与其他 work 并行（需要不同队列/信号），或做 meshlet/skinning cache；异步/多队列与显式依赖不在当前简单帧里实现。
+
+## 读完自检
+
+- 为什么 Ray Query 使用 GPU 蒙皮后，必须更新加速结构引用？
+- 蒙皮 compute 的 dispatch 与光栅 draw 之间需要哪种同步？

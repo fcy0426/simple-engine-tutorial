@@ -239,3 +239,27 @@ height 绑定启用且 `matUvRot2.z > 0` 时，在采样 base/normal/MR 之前�
 
 > [!NOTE] 实验看什么
 > 当 roughness 从 0.04 增加到 1，半高宽急剧变宽、峰值下降。这就是“粗糙表面高光散开”的数学本体。引擎在直接光、清漆、各向异性波瓣里使用不同参数的同族 GGX；IBL 则把粗糙度映射到预过滤立方图的 mip。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [PBR Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Loading_Models/05_pbr_rendering.html) 与 [Lighting Models](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/02_lighting_models.html) 已经介绍 BRDF 直觉；本页是沿 `pbr.slang` 走采样→F0→法线→POM→GGX 多 lobe 的阅读。先修：法线/切线空间、金属度-粗糙度工作流、Fresnel 与 NDF。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面讨论的是通用技术背景和其它项目的常见做法，不属于 SimpleEngine 当前实现，也不是本仓库的实测结果。**
+>
+> - **Blinn-Phong/Beckmann/Ashikhmin 等传统镜面模型**：便宜、容易调参；但缺少能量守恒/微表面直觉，和金属度-粗糙度工作流不完全一致。
+> - **漫反射 Lambert 或 Burley/Disney diffuse**：Burley 更好地保留粗糙表面的能量感，计算更贵；本引擎主 diffuse 仍是较简单的形式。
+> - **LTC/球谐或实测 BRDF 数据**：适合特定材质或探针表达，但准备和集成更复杂。
+>
+> **为什么本引擎没有采用、会遇到什么**：本引擎采用 GGX 家族来统一直接光和 IBL，追求可读与一致，而不是实现所有物理效果。各向异性/清漆/绒毛要单独接入环境光时缺少完整的 split-sum DFG，因此使用弯折反射、rim 等近似；POM 在掠射和轮廓处也会失真。当前没有多重散射补偿或完整 LTC。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以用 LTC 改善面光源，或增加多重散射项、准确的 DFG LUT；先建立同一场景的多 lobe 对照和能量守恒检查。还要处理 Ray Query 与 Raster 两边不同调用点，避免一边更新。
+
+## 读完自检
+
+- 金属为什么没有明显 diffuse？F0 在这里由什么决定？
+- 为什么粗糙度不仅决定“颜色”，还会决定环境探针采样和 mip？

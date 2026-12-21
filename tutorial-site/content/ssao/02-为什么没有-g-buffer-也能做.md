@@ -30,3 +30,27 @@ const float depthLinearize = rasterDepthOk ? 1.0f : 0.0f;
 
 > [!DANGER] 在光栅模式下采样 Ray Query 深度图曾经导致 DeviceLost
 > 旧代码没有区分模式，总是绑定 Ray Query 的线性深度图给 SSAO/DOF；在光栅模式下那张图从未被写入，读到未初始化内存，最终在 Sponza 上设备丢失。现在强制按模式选来源。任何从后处理采样深度的代码，都必须先问“这一帧是谁写的深度”。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+主教程 [Depth buffering](https://docs.vulkan.org/tutorial/latest/07_Depth_buffering.html) 只要求深度；[Multisampling](https://docs.vulkan.org/tutorial/latest/10_Multisampling.html) 又会增加对采样深度/覆盖的理解。SimpleEngine 的 SSAO 没有完整的 G-Buffer，只有深度附件（Ray Query 路径是线性深度图）；它从深度反投影位置，再用屏幕导数求法线。这是“少存数据但更敏感”的取舍。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库的实测结果。**
+>
+> - **延迟 G-Buffer**：写入位置、法线、albedo、roughness；AO/反射读取方便，但带宽、存储和材质分支成本上升。
+> - **深度重建法线**：本引擎做法，省带宽；在轮廓/掠射面/深度不连续处导数会乱，需要带可靠性判断。
+> - **虚拟几何/体素 AO**：从世界空间体素估计遮蔽，不依赖屏幕；需要体素化/更新，当前没有。
+>
+> **为什么本引擎没有采用、会遇到什么**：深度重建让 SSAO 能在前向渲染上接入，也让深度约定（GL 投影的 NDC vs Vulkan 0..1 存储）成为关键：错了整项几乎不起作用。没有法线缓冲可读时，屏幕导数只在邻域平面内可靠；本引擎用去噪和法线检查缓解，而不是完整存储世界法线。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 如需更稳定的高光/AO，可选存一张法线或速度缓冲，或为 Ray Query 输出更多 G-Buffer；先估算带宽并验证是否确实减少副作用。当前没有存储这些额外数据。
+
+## 读完自检
+
+- 为什么“没有 G-Buffer”会影响 SSAO 的输入而不只是性能？
+- 屏幕空间导数在什么面上最不可靠？

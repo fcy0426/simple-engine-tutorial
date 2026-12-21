@@ -22,3 +22,17 @@ sources:
 > 当前主线已接入骨架、姿态图、动画混合、morph、计算蒙皮、Jolt `CharacterVirtual`、布娃娃与相机接管；**程序化 IK / 落脚 / 注视只有扩展回调挂点，没有实现，也没有被主线注册**。
 
 角色管线是 SimpleEngine 里耦合最多的子系统之一：它同时读 glTF、驱动动画、向物理提交由自身顶点构成的碰撞凸包、在 GPU 上做形变、给光栅提供顶点缓冲、给 Ray Query 提供可 refit 的 BLAS，还要让第一/第三人称相机和编辑器面板保持一致。理解它的最好方式不是逐个文件读，而是记住**所有权分层**与**每帧的固定顺序**。
+
+<!-- depth-expansion-v2 -->
+
+## 章导读：角色是“数据 + 两台机器”的合作
+
+官方 [Advanced glTF](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/introduction.html) 课程把骨骼蒙皮、物理、程序化动画分开讲；[Animations](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Loading_Models/08_animations.html) 从加载模型的角度接入动画。SimpleEngine 的角色是这些内容的工程组合：glTF 骨架与蒙皮权重、CPU 姿态图求值、GPU compute 蒙皮、Jolt CharacterVirtual/布娃娃、第三人称相机，以及编辑器请求/持久化。任何一个环节只懂局部，都会在“角色不动”“悬空”“T-pose”“对象被销毁”之间迷路。先修是 glTF、骨骼层级、矩阵、GPU compute、Jolt 碰撞以及帧边界。
+
+读法：[谁拥有角色](characters/01-谁拥有角色.md) 先确定所有权与资源生命周期；[从 glTF 到骨架蒙皮](characters/02-从-gltf-到骨架蒙皮和形变数据.md) 读数据；[姿态图](characters/03-姿态图一帧内的动画求值.md) 读 CPU 求值；[动画状态由谁决定](characters/04-动画状态由谁决定.md) 读 states.json/脚本；[GPU 蒙皮](characters/05-gpu计算蒙皮与共享顶点缓冲.md) 读 dispatch 与共享顶点；[物理](characters/06-物理charactervirtual-与布娃娃.md) 读 CharacterVirtual/布娃娃；[设计文档差异](characters/07-设计文档与当前代码的差异.md) 区分计划与实现；[最小验证流程](characters/08-最小验证流程.md) 把观察串成闭环。建议按顺序，尤其不要在 02/03 之前直接跳去调物理。
+
+需要特别记住的边界：**程序化 IK/落脚/注视只有接口或被文档提到，当前主线没有注册实现**；物理用 Jolt 的 CharacterVirtual，布娃娃需状态切换，和自研 GPU PhysicsSystem 是两个世界；当前是线性蒙皮，不是 DQS；GPU 蒙皮的顶点缓冲要同时供光栅与 Ray Query 的 BLAS refit。未来可做程序化 IK、DQS、动画事件、播放图或资产热重载，但都要先处理姿态图/世界矩阵/碰撞和双路径同步。以上为展望；其它方法仅在 COMPARE 中作为通用背景。
+
+<!-- raw -->
+<!-- chapter-sections -->
+<!-- /raw -->

@@ -692,6 +692,8 @@ h2:hover .heading-anchor, h3:hover .heading-anchor, h4:hover .heading-anchor,
 .callout-official { --co: #6ca9ff; }
 .callout-lab { --co: var(--pink); }
 .callout-optional { --co: var(--accent-warm); }
+.callout-compare { --co: #d9a441; }
+.callout-future { --co: #6fbfa0; }
 
 blockquote {
   margin: 22px 0;

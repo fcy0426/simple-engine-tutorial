@@ -28,3 +28,27 @@ summary: 从 RenderDoc 官网 下载对应平台的版本，安装后使用 Laun
 - **Frame Debugger**：逐个检查 draw/dispatch 的管线状态、资源绑定与输出；
 - **GPU Trace**：查看各 pass 在 GPU 时间线上的占用、带宽与性能瓶颈；
 - **Crash Dump Inspector**：打开发动机 Aftermath 生成的 GPU 崩溃转储（见下文 DeviceLost 部分）。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Debugging and RenderDoc](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Tooling/03_debugging_and_renderdoc.html) 教从帧中检查资源/绑定/绘制；本页把 RenderDoc/NSight Graphics 放在日志、验证层之后。先修是能理解 command buffer/descriptor 和 gpu 状态。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **RenderDoc**：跨平台、抓帧/看资源与管线，适合检查“这个 draw 用了哪个 shader/descriptor”；需要重放兼容性与符号/驱动支持。
+> - **NVIDIA Nsight Graphics**：对 NVIDIA GPU 更细的性能与 GPU 状态/抢占；平台/驱动相关。
+> - **只看代码或验证层**：更快开销低，但无法直接看到 GPU 状态实际值；很多问题需要帧证据。
+>
+> **为什么本引擎没有采用、会遇到什么**：捕获工具不是调试器：它需要能重现问题、支持你的设备/扩展，且某些动态功能/时刻不能完美重放。工具中看到的 shader 变量/资源状态依赖符号与驱动；不能把某个工具显示的一个值当成全貌。当前也没有把引擎中每个 pass 的标签做到自动一致。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可给关键 pass/pipeline 加统一 debug 名称，并写“如何抓一帧”的固定步骤；这样 RenderDoc 里更容易对应到章节。当前没有自动化分类。
+
+## 读完自检
+
+- 在 RenderDoc 里，怎样定位到 PBR shader 的 descriptor 绑定和实际纹理？
+- 什么情况适合用 Nsight 的性能分析，而不是先看 RenderDoc？

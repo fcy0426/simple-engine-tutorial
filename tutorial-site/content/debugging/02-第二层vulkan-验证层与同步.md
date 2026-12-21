@@ -16,3 +16,27 @@ Debug 构建通过 `ENABLE_VALIDATION_LAYERS` 开启 `VK_LAYER_KHRONOS_validatio
 
 > [!DANGER] 不要用“关验证层”掩盖问题
 > 同步/布局/描述符错误在开发卡上可能“恰好能跑”，在别的驱动上表现为花屏、黑屏或 DeviceLost。验证层报错应被当成必须解释的异常；只有确认是驱动/层版本差异的已知无害提示才可忽略，并应在代码注释或日志里写清楚。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Validation layers](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/00_Setup/02_Validation_layers.html) 讲如何打开验证层；[Synchronization](https://docs.vulkan.org/tutorial/latest/Synchronization/introduction.html) 把现代同步（timeline、barrier、queue ownership）系统化。本页是把同步校验当作诊断层，而不是只求“能运行”。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **只在 Debug 开验证层**：调试信息丰富、开销可接受；发行版不开，则隐藏问题可能延后；
+> - **同步校验/ GPU-AV**：能发现 hazard/越界，但可能改变时序/性能，且不同驱动/验证层版本误报不同；
+> - **只读源码推理同步**：可理解意图，但漏掉很多 driver/layout 细节。
+>
+> **为什么本引擎没有采用、会遇到什么**：当前不是所有路径都能在同步校验下干净；某些 debug-sync 的开关/入口可能由构建或环境决定，页面若写错需要以源码为准。验证层抓不到“逻辑错误/画面审美”，也不能替代 RenderDoc；太多警告时要先修第一个真实错误。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可固定一组带/不带同步校验的运行场景和清理清单，用 CI 抓新警告；当前没有统一逐预设验证矩阵。
+
+## 读完自检
+
+- 验证层说某图像布局不对时，为什么要先找第一个错误而不是最后一条？
+- 哪两种错误不能靠验证层发现，即使它没报错？

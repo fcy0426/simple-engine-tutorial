@@ -79,3 +79,27 @@ void PostProcessManager::createPipelines()
     return float4(c * contribution, 1.0);
 }
 ```
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Multisampling](https://docs.vulkan.org/tutorial/latest/10_Multisampling.html) 与 [Descriptor layout](https://docs.vulkan.org/tutorial/latest/05_Uniform_buffers/00_Descriptor_set_layout_and_buffer.html) 有全屏/图像处理基础；本页讲在 PostProcessManager 中按现有全屏 pass 添加一个 pass 的流程。先修是 FullscreenPass、目标、布局转换、参数路径。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **在主后处理 pipeline 里硬塞 shader**：省管线管理，但多个 pass 会纠缠、开关/顺序难独立；
+> - **独立 FullscreenPass（本引擎路径）**：一个 pass 有自己的 descriptor/pipeline；资源状态手工管理，模块化但不能自动 barrier/别名；
+> - **RenderGraph**：需要声明输入输出资源，能推导时序/同步，但对课程的规模成本高，当前主线未用。
+>
+> **为什么本引擎没有采用、会遇到什么**：pass 增加通常不止一个 shader：要新 HDR 目标/pipeline layout/descriptor set、在 render 顺序插入、ApplyRenderFeatures 和 UI、清理/销毁、以及 Raster/Ray Query 的共享方式。少了其中一个就会出现“new pass 无输出/只一条路径用/验证层报错”。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以用声明式的 resource/pass 图或一个模板生成器减少重复；仍需测试输入深度/颜色和两路径一致性。当前没有。
+
+## 读完自检
+
+- 新增后处理 pass 的输入/输出目标由谁拥有？什么时候必须转 layout？
+- 参数从哪里到 shader，哪一层最容易漏？

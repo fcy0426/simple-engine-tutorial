@@ -12,6 +12,8 @@ const CALLOUTS = {
   OFFICIAL:  { cls: 'official',  label: '对照官方教程', icon: '↗' },
   OPTIONAL:  { cls: 'optional',  label: '可选扩展', icon: '◇' },
   LAB:       { cls: 'lab',       label: '互动实验', icon: '◉' },
+  COMPARE:   { cls: 'compare',   label: '同一效果的其它做法（本引擎未采用）', icon: '⇄' },
+  FUTURE:    { cls: 'future',    label: '未来展望', icon: '→' },
 };
 
 const PATH_PREFIX = /^(?:src|shaders|Courses|docs|Assets|vendor|tools|CMakeLists\.txt|CMakePresets\.json|main\.cpp)/;

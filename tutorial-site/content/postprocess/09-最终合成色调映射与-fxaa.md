@@ -93,3 +93,27 @@ FXAA 在每个像素上读取 3×3 邻域的 luma：
 
 > [!OPTIONAL] Ray Query 里的 TAA resolve 目前没有启用
 > Ray Query 主 shader 内有亚像素抖动、历史重投影、用历史 alpha 存深度做去遮挡判断的 TAA resolve 代码，但渲染器在填充 Ray Query UBO 时写死了 `ubo.taaEnabled = 0`、`taaBlend = 0`、`taaHistoryValid = 0`，也没有对应的 UI 开关。这是一条保留但未接入的路径，不要把它算进当前画面质量。实际生效的抗锯齿是两条路径共享的最终合成 FXAA。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Multisampling](https://docs.vulkan.org/tutorial/latest/10_Multisampling.html) 与 [Swap chain recreation](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/04_Swap_chain_recreation.html) 讲采样/输出格式。最终合成要做 HDR→LDR 的 tonemap 和边沿抗锯齿；本页还区分了真实使用的 bloom_composite.slang 与名字相近的回退 composite。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **ACES/AgX/Reinhard 等 tonemap**：不同高光压缩和色相行为；本引擎有 `tonemapOp` 选择，但不是任意 LUT/色彩管理。
+> - **FXAA（本引擎）**：屏幕空间边缘检测/混色，便宜，适合作为简单 AA；会模糊细节并受文字/细线影响。
+> - **TAA/MSAA**：TAA 需要历史/运动（代码有但 UBO 关闭）；MSAA 需要几何管线采样与解析，当前没有把两者作为主线抗锯齿。
+>
+> **为什么本引擎没有采用、会遇到什么**：FXAA 不能修复闪烁和几何走样，对细线/文字会有副作用；当前它和 tonemap 在同一个合成 pass 中。TAA resolve 的代码存在但当前未启；不要把它当作已生效。最终输出可能与色彩空间/sRGB 约定相关，改用 HDR 显示器方案需要重新验证。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以启用 TAA（先解决历史失效/速度缓冲）或研究 MSAA/超采样；也可以引入 ACES/AgX LUT，但色彩管线需要统一。当前未实现这些的可靠切换。
+
+## 读完自检
+
+- FXAA 为什么属于后处理，而 MSAA 不是？
+- 为什么“代码里有 TAA”不能说明这个引擎已经启用了 TAA？

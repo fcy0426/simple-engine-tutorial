@@ -172,8 +172,8 @@ sources:                           # 本页源码坐标（可为空）
   > 正文，支持 Markdown 和列表。
   ```
 
-  类型：`NOTE / INFO / TIP / IMPORTANT / WARNING / DANGER / WHY / SOURCE / OFFICIAL / LAB / OPTIONAL`；
-  `OPTIONAL` 用于标注“代码/接口存在但主线未启用或未接线”的可选扩展。
+  类型：`NOTE / INFO / TIP / IMPORTANT / WARNING / DANGER / WHY / SOURCE / OFFICIAL / LAB / OPTIONAL / COMPARE / FUTURE`；
+  `OPTIONAL` 用于“代码/接口存在但主线未启用或未接线”；`COMPARE` 专门放“同一效果的其它路线”，正文必须明确写着**这些方案未在本引擎实现，属于通用技术背景而不是本仓库实测**；`FUTURE` 放可执行的未来扩展方向。不要把备选路线写成当前引擎的代码路径。
 - 表格、有序/无序列表、引用、分隔线、代码块 ```language title="optional"``` 均支持；
 - 需要原样输出的 HTML（互动实验、SVG 装饰、首页英雄区）放在：
 
@@ -233,6 +233,9 @@ node tutorial-site/verify.mjs
 如果 Chrome 不在 `C:/Program Files/Google/Chrome/Application/chrome.exe`，请修改 `verify.mjs` 顶部的路径。验证脚本不属于站点运行时。
 
 ## 内容原则与准确性
+
+每个章导览页现在有完整的章导读（官方定位、先修、全章知识地图、取舍、其它路线、未来与自检）；每个小节在本引擎的源码解释之外，还包含**官方教程衔接、同一目标其它路线（`COMPARE`）、本引擎为何没有采用、可执行的未来方向（`FUTURE`）和自检**。这些扩展部分同样遵守：只有能回到当前源码/官方资料的才是事实；其它路线一律标明是通用技术背景，不是本仓库已实现的功能。
+
 
 - 描述以**仓库源码**为准；旧的 README、设计文档与本教程有冲突时，以代码为准，并在章节中写明差异（例如 VMA 并未使用、TAA resolve 代码保留但当前 UBO 关闭、OMM 模块当前未实例化、RenderGraph 与一组 `sw_*` pass 未驱动主帧等）。
 - 章导览页列出“本章源码坐标”（Frontmatter `sources`）；小节页列出本页相关的“本页源码坐标”（拆分时从章级列表筛选，之后人工维护）；两者都必须是真实存在的文件与行号区间。

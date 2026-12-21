@@ -64,3 +64,27 @@ auto hull_result = hull_settings.Create();
 
 > [!DANGER] 给“看起来同一个”的物体施力前先看世界
 > 例如爆炸：Engine 的 `ApplyRadialImpulse` 可能走旧 `PhysicsSystem`，而角色和道具活在 CharacterSystem 的 `JoltPhysicsWorld`。正确做法是同时/分别通知相关世界，并确认该物体由谁拥有；否则日志与画面不一致。这是本仓库里非常有代表性的一类“架构债”——在写新功能前先读注释和调用链。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [glTF Physics Integration](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Physics_Integration/01_introduction.html) 与 [Physics basics](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Subsystems/04_physics_basics.html) 讲碰撞体/约束/角色/布娃娃；本页是 Jolt 的具体接入：静态三角形、CharacterVirtual 凸包、位置驱动道具、布娃娃与自碰撞过滤。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **使用 Jolt 的动态刚体做角色**：自然受力，但角色控制不稳、台阶/斜坡/卡住难处理；
+> - **CharacterVirtual + 道具刚体（本引擎）**：角色由专用虚拟角色控制，道具是动态刚体；要显式施加冲量/位置驱动，非自动；
+> - **纯射线/胶囊自写控制**：轻量，但碰撞形状/复杂场景和交互要自己做。
+>
+> **为什么本引擎没有采用、会遇到什么**：CharacterVirtual 不是刚体，不会自动推道具；位置驱动道具需显式冲量和接触过滤。凸包更适合复杂轮廓但不一定优于胶囊，且角色尺寸/动画/物理体一致性是难点。当前没有完整布娃娃到动画的覆盖/混合、没有 IK/落脚，CharacterSystem 与旧 PhysicsSystem 也不通。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可做更好的角色-道具交互、布娃娃/动画混合或软约束；需要接入帧顺序、动画姿态和碰撞过滤，不只是改 Jolt 参数。当前只有部分基础。
+
+## 读完自检
+
+- 为什么角色不能直接靠“碰撞”自然推动道具，而要额外施加冲量？
+- 凸包与胶囊碰撞体对台阶/狭窄通道各有什么倾向？

@@ -96,3 +96,27 @@ else
 
 > [!NOTE] ImGui 的“一帧”横跨 Update 与 Render
 > `ImGuiSystem::NewFrame()` 在 `Engine::Update()` 里调用，各个面板的绘制代码也在这时执行（记录 draw list 并发请求）；真正把 draw list 变成 GPU 命令的 `ImGuiSystem::Render()` 则在 `Renderer::Render()` 的最后。因此“渲染开关”在面板里改动后，同一帧稍后的 `ApplyRenderFeatures()` 就能读到；而 `CharacterSystem::update()` 在面板绘制之前已运行，它的 spawn/despawn 请求要到下一帧才会被应用。判断一个 UI 修改何时生效，要看对应消费者排在面板绘制之前还是之后。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Rendering Pipeline](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Engine_Architecture/05_rendering_pipeline.html) 先讲 command buffer 的录制、提交与等待，并把渲染流程拆成可管理的阶段；本页面对的是一个超过数千行、仍在同一个函数里的实现。读它时应先把“多阶段”当作章节的索引，而不是试图一次记住所有变量。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它实现，不是 SimpleEngine 当前实现或本仓库实测。**
+>
+> - **Render Graph**：声明每个 pass 的读写资源，由框架自动插入 barrier、安排别名与资源生命周期；大型项目常用，但实现成本高、调试更抽象。本引擎有实验性 RenderGraph 文件，不过它不是主线驱动；主线仍手工安排许多 pass。
+> - **多线程 command recording**：每个线程录自己的命令，主线程提交；可以提升 CPU 利用率，但要注意描述符/资源生命周期和同步。本引擎当前的大部分录制仍是单线程显式顺序。
+> - **延迟渲染/G-Buffer 管线**：先写位置/法线再统一光照，几何 pass 与光照关系不同；本引擎主体是前向渲染 + 可选后处理，约束了 SSAO 获得法线的方式。
+>
+> **本引擎为什么没有采用、会遇到什么**：当前是手工管理资源和 barirer 的渲染器，多个“只用一次/实验性”的路径仍在仓库里，读起来很容易误判。RenderGraph 与旧的 `sw_*` pass 没有驱动主帧；而手工管理会重复很多同步/绑定代码，也更容易产生生命周期错误。
+
+
+> [!FUTURE] 如果继续扩展
+> 先把主入口拆成有名称的阶段和可观察的计时区间，再尝试把一个独立后处理 pass 交给简化版 render graph；同时保留旧路径的对照截图。直接整体替换成 commercial render graph 会同时改变同步和调试方式，不适合作为第一步。当前未实现。
+
+## 读完自检
+
+- 你能指出一个 Render 中“只碰共享数据”的阶段和一个“决定路径”的阶段吗？
+- 看到仓库里有 RenderGraph 文件时，为什么不能直接认为当前主循环使用它？

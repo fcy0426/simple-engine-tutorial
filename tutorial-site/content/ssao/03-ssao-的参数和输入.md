@@ -60,3 +60,27 @@ struct SsaoPushConstants
 2. 在 `Renderer::ApplyRenderFeatures()` 找到这些字段复制到 `PostProcessSettings` 的地方（约第 520–531 行）；
 3. 在 `PostProcessManager::render()` 找 `SsaoPush` 的构造（约第 701–720 行），确认它从 `settings` 读取而不是从别处；
 4. 修改 `ssaoRadius` 与 `ssaoBias`，在同一场景对比缝隙压暗与自遮蔽伪影；再切换两条渲染路径确认 `linearize` 正确。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Descriptor layout and buffer](https://docs.vulkan.org/tutorial/latest/05_Uniform_buffers/00_Descriptor_set_layout_and_buffer.html) 与 [Push constants](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/03_push_constants.html) 讲常量如何进 shader。本页把 SSAO 的每个 push 字段对应回 `RenderFeatures`、`PostProcessSettings` 与 shader 的用途；先修是常量布局和相机的近远平面/投影逆矩阵。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库的实测结果。**
+>
+> - **用普通 UBO 传 SSAO 参数**：容量大/可调试，但要频繁绑定 descriptor，且小常量通过 push 更直接。
+> - **把参数烘到噪声纹理**：对随机旋转/采样核有用，但调参反应慢；本引擎用 4×4 角度表近似随机。
+> - **更复杂的面板预设/参数档案**：可保存多个 AO 预设，但需要 UI/序列化，当前只是数字滑杆。
+>
+> **为什么本引擎没有采用、会遇到什么**：当前的参数结构 112 B（8 个 float + padding + mat4），在 Vulkan 保证的 128 B 内；增加字段要同时改 C++ 结构与 Slang 的 offset，如果 padding 算错，shader 可能把矩阵读错位。当前没有参数合法性检查（例如 radius 为负）的中央校验，也没有 per-material AO 设置。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以让参数受一个结构化的 UI/schema 管理，并自动验证大小/对齐；也可以加 debug view 显示 radius、sample 质量和深度线性化开关。尚未实现。
+
+## 读完自检
+
+- 哪几个参数是“世界单位”，哪几个是“无单位/强度”？
+- 为什么改 radius 只是扩大采样半球，并不构成自阴影？

@@ -39,3 +39,27 @@ sources:
 3. 生成角色并走到地形上：`SE_GROUND_CHECK=1` 查看 feet 与 ground 数值，应接近一致；
 4. 开关碰撞（面板复选框）或改变 chunks，再用 rebuild 回调验证；
 5. 查看日志中 `[Terrain]` / `[Perf] BuildTerrainCollision` 行；最后确认角色没有被抬高/陷入。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Physics basics](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Subsystems/04_physics_basics.html) 与 [Bone proxy colliders](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Physics_Integration/02_bone_proxy_colliders.html) 讲碰撞基础；地形则用 [Physics Integration](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Physics_Integration/01_introduction.html) 的静态网格概念。本页把高度场写为二进制碰撞数据（默认 8×8 chunk），由 Jolt 建静态网格。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **Jolt HeightFieldShape/原生高度场**：更直接的内存表示；支持缺口/Scale/材质细节需查 API，当前没有用它作为主路线。
+> - **按 chunk 三角网格（本引擎）**：与渲染网格结构相近、易于按块上传/剔除；chunk 边界可能出现接缝/重复三角形；
+> - **逐三角形 trimesh/ BHV**：通用但内存和构建成本大，静态地形可接受；当前以 chunk 静态网格为构建单元。
+>
+> **为什么本引擎没有采用、会遇到什么**：碰撞从与视觉相同的高度样本写出，但细分 chunk 需要正确处理边界顶点和三角形拓扑，否则会漏边/悬空；chunk 的更新/释放与场景切换需管理。当前没有 LOD 地形碰撞切换、可变形地形或重建过程中自动重新加载，碰撞是静态网格。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可研究更高效的 HeightFieldShape、chunk 局部重建与 LOD 碰撞一致性；需要验证角色在边界、悬崖、不同 scale 下不卡；当前没有。
+
+## 读完自检
+
+- 为什么按 chunk 建碰撞可以减少一次性构建成本，但会引入边界问题？
+- 地形高度调整后，如何确保碰撞数据与显示网格同步？

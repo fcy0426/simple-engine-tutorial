@@ -29,3 +29,27 @@ float2 uv  = float2((vid == 2) ? 2.0 : 0.0,
 - **颜色 + 深度**：SSAO 核、DOF。
 
 它们各自使用独立或复用的 descriptor set；SSAO/DOF/运动模糊因为输入图像随帧变化，会在 `render()` 里每帧更新对应 set。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Swap chain recreation](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/04_Swap_chain_recreation.html) 或 [Command buffers](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/03_Drawing/01_Command_buffers.html) 展示了如何录制全屏绘制；标准做法常用顶点/索引缓冲，而后处理的 FullscreenPass 依靠一个只含 vertex shader 生三角形的方法。先修是 `gl_VertexIndex`/`SV_VertexID` 与裁剪空间。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **用顶点缓冲里的四边形**：复用正常管线，容易理解；但后处理只需要一个三角形，传顶点缓冲增加无谓状态。
+> - **全屏三角形（本引擎）**：用 3 个顶点覆盖视口、不需要顶点缓冲；shader 要自己算 UV，注意 Y 约定；省状态。
+> - **compute 生成/写入图像**：可没有 graphics pipeline，方便随机写；但要处理与后续采样/布局同步，且 UI/渲染管线不同。
+>
+> **为什么本引擎没有采用、会遇到什么**：全屏三角形看起来简单，却要求 UV/裁剪空间映射和所有 pass 一致；“只需一个全屏 pass”并不意味着不用处理 render pass 与目标布局。当前每个后处理语言（GFX）都有单独 pipeline，没有自动生成；UV 约定不同会直接导致上下翻转，测试时容易误判为其它 bug。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以把全屏 pass 的描述、布局转换和着色器绑定统一封装，并加上 UV 约定单元测试；现在各 pass 主要依赖相同 copy-paste 辅助。
+
+## 读完自检
+
+- 为什么三个顶点就能覆盖全屏？第四个角谁补上？
+- 如果全屏 UV 的 Y 翻转，哪些效果看起来仍正常、哪些会反？

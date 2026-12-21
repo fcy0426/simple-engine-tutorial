@@ -46,3 +46,27 @@ PBR 的管线有两个变体：
 - `doubleSided` 变体：不剔除，并在片元里用 `SV_IsFrontFace` 翻转法线。双面物体不参加深度预通道，避免背面在等深比较中被丢弃导致“只显示半张”。
 
 天空盒的开关同样只有一个来源：`ApplyEnvironment()` 决定是 HDR 立方图还是程序化天空；光栅天空盒与 Ray Query 的 `SampleEnvironment` 共用同一套环境状态，避免“相机看到的天空”和“逃逸射线采样到的天空”不是同一片。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Forward+ Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/ForwardPlus_Rendering.html) 与 [Forward / Forward+ / Deferred](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Forward_ForwardPlus_Deferred.html) 解释了为什么把光源分到屏幕 tile 里；主教程的 [Command buffers](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/03_Drawing/01_Command_buffers.html) 则说明绘制命令如何录制。本页把这些基础拉到本引擎的 Forward+ 剔除与每帧 draw 组织。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面讨论通用图形学背景和其它引擎的常见路线，不属于 SimpleEngine 当前实现，也不是本仓库的实测结果。**
+>
+> - **朴素前向着色**：每个片元循环全部光源；灯少最简单，灯多时浪费明显。
+> - **Clustered / 3D froxel 光照**：按深度/屏幕坐标把光分配到三维格，适合大量点光；构建与索引开销更大，当前引擎不是这条路线。
+> - **延迟光照**：G-Buffer 后统一循环光；本引擎主线没有 G-Buffer，所以不能直接照搬。
+>
+> **为什么本引擎没有采用、会遇到什么**：Forward+ 在本引擎用 16×16 tile 的 compute 先建 light list，再让 PBR 片元读取索引；省掉全光源循环的同时引入了 tile 边界、剔除误差和每帧重建负载。当前没有完整 cluster 结构、也没有逐像素阴影缓存，灯的剔除通常只按影响球与 tile 做保守测试。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可对大场景做轻量级预算分析，验证 tile 是否过粗；或者增加局部 light grid/cluster。要先能记录每个 tile 的灯光数、剔除率与 GPU 时间，并确保和 Ray Query 的灯数据语义一致。这些都未实现。
+
+## 读完自检
+
+- 为什么 16×16 tile 的保守测试可以用球/包围盒，但不能保证每个片元只拿到真正照到它的光？
+- 增加灯数时，你会先测 CPU 剔除、tile list 构建还是材质光照？

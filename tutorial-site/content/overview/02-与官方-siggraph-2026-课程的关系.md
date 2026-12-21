@@ -15,3 +15,27 @@ summary: 官方课程 How to write a Vulkan application in 2026 是一份横向�
 
 > [!OFFICIAL] 先修与对照
 > 如果你还没读官方课程，建议先至少过一遍其 Overview 和 dynamic rendering、shader objects 相关章节，再回到本教程。这里会默认你理解 Vulkan 的 device、queue、command buffer、pipeline 与 descriptor 是什么。官方课程没有涉及的内容——AO、材质扩展、ImGui 输入路由、G-Buffer 缺失时的法线重建等——正是本教程的重点。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [SIGGRAPH 2026: How to write a Vulkan application in 2026](https://docs.vulkan.org/tutorial/latest/courses/siggraph2026_vk_tutorial/00_Overview.html) 是一门横向课程：它关心现代 Vulkan 的写法（如 dynamic rendering、shader objects、descriptor heap 等）。本教程选择纵向切开一个引擎：同一帧的资产、光照、阴影、后处理和调试如何相互支付代价。两者不是替代关系：官方课程给你“2026 年应该怎么写”的方向，本项目给你“把这条路线放进一个真实工程后要处理什么”的深读。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景，不是 SimpleEngine 当前实现的代码或实测结果。**
+>
+> - **从官方课程直接跳到商业引擎源码**：知识前沿，但对新手的符号、抽象和构建门槛高。
+> - **只看传统 Vulkan 教程**：会把较旧的渲染管线初始化习惯当作必须；本教程更适合作为官方课程的补充案例，而不是替代材料。
+> - **只看本教程不读官方主教程**：会记住这个实现，却缺少 API 的普遍约定；我们建议先完成官方基础与 SIGGRAPH 课程的概览，再进入工程章节。
+>
+> **本引擎为什么没有采用、若采用会碰到什么**：官方课程不是按照本仓库的模块逐节组织的，本教程也不能假装自己代表 Khronos 的立场。它标为社区补充项目；官方需求变化时，文档与实现可能不同步。当前没有“官方课程 → 本教程小节”的完整自动索引，我们只能手动提供对应链接并注明差别。
+
+
+> [!FUTURE] 如果继续扩展这个项目
+> 可以维护一张官方课程专题与本站页面的双向对照表，并随官方页面更新；还可以为每个官方专题标上“本站实现、本站未实现、通用背景”的状态。现在只在相关页分散提及，没有统一生成。
+
+## 读完自检
+
+- 官方 SIGGRAPH 课程“横向”讲法和本教程“纵向”讲法分别回答什么问题？
+- 如果二者的建议不同，你会如何判断哪些是 Vulkan 规范要求、哪些只是这个引擎的取舍？

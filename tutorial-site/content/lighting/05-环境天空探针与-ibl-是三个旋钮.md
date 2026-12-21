@@ -101,3 +101,27 @@ HDR 探针自己的 mip 链来自盒式滤波，不能直接当“按粗糙度�
 ```
 
 各向异性材质的弯曲反射、清漆的第二层环境反射、绒毛的环境边缘光都在第 5 章里讲过；它们与主 IBL 使用同一个立方图，只是方向与 mip 不同。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Lighting Integration](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/05_vulkan_integration.html) 讲 IBL；[Mipmaps](https://docs.vulkan.org/tutorial/latest/09_Generating_Mipmaps.html) 解释预过滤级。SimpleEngine 的环境状态有三个独立旋钮：天空呈现、HDR 探针纹理和 IBL 是否启用。本页要把它们各自改变什么说清楚，别把它们混成一个“环境光”滑杆。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用图形学背景和其它项目的常见做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **解析天空（analytic sky）**：由公式/参数直接生成颜色，便宜、适合太阳与颜色；不能包含任意 HDR 细节与遮挡。
+> - **SH/辐照度探针**：低频光场，适合静态环境的粗略间接光；高频反射仍需更细结构。
+> - **预过滤环境立方图（split-sum）**：按粗糙度选 mip 再组合 F 与几何项；本引擎主线用这个近似，需 cube map、mip 链、采样方向约定；不是实时全局光照。
+>
+> **为什么本引擎没有采用、会遇到什么**：当前主 IBL 的关键是 HDRFile/SceneEnvironment 与 `environmentMap` 派生开关；SkyPreset 灯光与天空显示可能分别生效。加载 HDR 后不能立即对所有材质生效，要等纹理上传/立方图构建；资源当前可能没有按材质缓存分开。代码中的多个开关同时存在，最容易出现“我开了 IBL 但没确认预过滤贴图已准备好”的问题。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以支持运行时重建 IBL、用 SH/球谐表示低阶 diff、或做屏幕空间反射补充；这需要处理好 mip 兼容、局部更新与内存。还没有这些动态路径，现有以启动/加载期准备为主。
+
+## 读完自检
+
+- 天空显示、探针贴图和 IBL 开关，三者分别影响哪个阶段的像素颜色？
+- 为什么改了 HDR 文件后不能假定材质立刻看到新环境？

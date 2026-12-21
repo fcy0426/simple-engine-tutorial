@@ -32,3 +32,27 @@ Gizmo 显示期间，鼠标属于 Gizmo：`ImGuizmo::IsUsing()` 为真时相机�
 
 > [!WARNING] ImGuizmo 的 SetRect 与停靠视口
 > 当前 overlay 把 Gizmo 的矩形设为整个窗口 `(0,0,DisplaySize)`，而 3D 场景通过 `SetSceneRect` 被 scissor 到停靠视口矩形。两者并不相同；实践中这可能导致鼠标在面板上方时 Gizmo 的命中区域与画面不一致。修改编辑器布局时，应把 `ImGuizmo::SetRect` 也改为视口矩形（或经过坐标转换），并测试拖动手柄的命中位置。这是当前实现留给扩展者的一个明确注意点，而不是已经完成的自动适配。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [UI elements](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/GUI/04_ui_elements.html) 和对实体变换的理解可以对照；本页是 ImGuizmo 的变换矩阵/相机投影约定、拖拽与世界编辑。先修是 local/world matrix 与投影布局，以及 ImGui 的 overlay draw。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的常见做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **自定义拖拽轴/屏幕空间手柄**：可控，与引擎直接集成；但要自己处理投影、命中、吸附与 Undo 等，工作量大。
+> - **ImGuizmo（本引擎）**：成熟的变换交互，但将矩阵、旋转/缩放模式、世界/屏幕空间转换为约定；要处理 GL 约定投影与 shader 翻转后的不一致。
+> - **移动面板数字输入**：简单无可视化，但沉浸感与速度不如 Gizmo；当前两者共存。
+>
+> **为什么本引擎没有采用、会遇到什么**：Gizmo 使用当前相机原始（GL 约定）投影矩阵，而渲染 shader 中可能存在 Y 翻转；如果混用投影矩阵，手柄会偏。Gizmo 拖动会修改矩阵/选中实体，但撤销/持久化/物理同步并非自动；编辑器中的变换改动可能在下一帧才被物理/子实体读取。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可做数值校验更强的 Undo/Redo、吸附与多选方式、与物理/动画 controller 的冲突解决；这些依赖编辑器基础，当前不是完整 DCC 级。
+
+## 读完自检
+
+- 为什么 Gizmo 用的投影矩阵不能直接抄 shader 里的翻转矩阵？
+- Gizmo 修改实体矩阵后，为什么还要考虑物理/蒙皮/序列化的同步？

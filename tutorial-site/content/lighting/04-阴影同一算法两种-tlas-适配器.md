@@ -63,3 +63,28 @@ float evaluateShadowVisibility<T : IShadowTracer>(T tracer, ShadowSample s)
 
 > [!WARNING] 半透明物体的阴影
 > TLAS 实例会按材质设置 `FORCE_NO_OPAQUE`：玻璃、透射或混合材质的实例不强制作为不透明遮挡。阴影射线遇到它们不会提交为普通三角形命中，因此窗玻璃不会投出整块实心黑。这个策略与 Ray Query 的 alpha 处理保持一致；但这也意味着半透明材质的阴影在物理上只是近似。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Shadows](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/07_shadows.html) 介绍传统 shadow map；主教程 [Ray tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 则是 TLAS/加速结构。SimpleEngine 的太阳与点/聚光阴影当前都经 TLAS 求交，不再走阴影贴图；官方教程的阴影贴图章节正好是理解“为什么改走光追”的对照。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用图形学背景和其它项目的常见做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **阴影贴图/CSM**：光栅化、成熟，每帧画深度图；大场景需要裁剪图、peter-panning、pcf/PCSS 等。当前主线没有走 CSM。
+> - **PCSS/PCF 软阴影**：用遮挡物估计/多采样柔化；便宜但取决于采样预算/阴影图质量。
+> - **光线查询硬/软阴影**：以 TLAS 可见性直接求交点；在本引擎中共享同一算法，适用于太阳与局部光，但要 BLAS 数据、射线预算与更新成本。
+> - **VSM/ESM**：用矩/指数近似滤波，可高效模糊但有漏光问题。
+>
+> **为什么本引擎没有采用、会遇到什么**：项目之前可能有阴影贴图/CSM 的代码，但当前主线选择了 Ray Query 阴影，并把阴影采样集中在 shadow_utils。这样做能让 Raster 与 Ray Query 用同一物理函数，代价是依赖 TLAS、动态物体更新与光追成本；没有阴影贴图的级联/预过滤优化，也没有面向所有灯的完整去噪。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可增加可切换的 CSM/PCSS 作为性能对比，或给区域光做面积采样；需要处理切换到 Raster 时的数据量、与 Ray Query 的阴影一致性。当前没有这些备选方案。
+
+## 读完自检
+
+- 为什么一句“阴影算法共享”不能推出“阴影开销为零”？
+- 当光从太阳变成点光时，发射体/采样核要换哪些参数，不能直接复用原 shadow map 公式？

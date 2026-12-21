@@ -38,3 +38,27 @@ BeginPostChainTimer(commandBuffers[currentFrame]); // 写 timestamp
 
 > [!WARNING] 只测后处理链的时间戳
 > 当前 timestamp 包裹范围是后处理链（`BeginPostChainTimer`），它不等价于整帧 GPU 时间。Ray Query 主 dispatch、阴影/几何 pass 的成本不在这个数值里。不要用它直接得出“渲染很便宜”的结论。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Debugging](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Tooling/03_debugging_and_renderdoc.html) 与 [Synchronization](https://docs.vulkan.org/tutorial/latest/Synchronization/introduction.html) 有 GPU 同步/性能概念；本页用 Vulkan timestamp query 围绕后处理链计时，并用面板显示 GPU 时间。先修是 timestamp/queue 与帧提交关系。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **FPS/CPU 帧时间**：易得，但受垂直同步、加载、UI 等影响，不是 GPU 成本；
+> - **GPU timestamp（本页）**：能测某个阶段的 GPU 时间，但只有你包住的范围；不能解释 CPU 等待/别处 GPU 开销；
+> - **GPU 性能计数器（Nsight 等）**：详细，但工具依赖、重放/开销；本引擎没有内置硬件计数器。
+>
+> **为什么本引擎没有采用、会遇到什么**：当前 timestamp 只覆盖后处理链，不是整帧；GPU 时间与 FPS 的差异还会被 vsync/等待/呈现影响。性能面板里某些字段可能没有真实更新/有估算；没有统一的帧级耗时分段、没有 benchmark 脚本。看数字时要先知道它测量了什么。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以在主要 pass 加 timestamps 并加记录、导出每帧报告；要先处理可用队列/时基/查询池与读取延迟。当前仅局部后处理计时。
+
+## 读完自检
+
+- 为什么 GPU 时间低而 FPS 仍低，并不矛盾？
+- 你看到的 gpuTime 指的是整帧、渲染还是后处理？

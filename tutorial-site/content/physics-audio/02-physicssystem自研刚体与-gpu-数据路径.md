@@ -7,7 +7,7 @@ summary: src/physics/physics_system.h 定义了一个抽象 RigidBody 接口，�
 sources:
   - src/physics/physics_system.h:44-154, 215-500
   - shaders/physics/physics.slang:21-30, 79-95, 130-177, 218-278, 358-740
-  - src/core/engine.cpp:4498-4505
+  - src/core/engine.cpp:4524-4531
 ---
 `src/physics/physics_system.h` 定义了一个抽象 `RigidBody` 接口，支持位置、旋转、缩放、质量、弹性、摩擦、力/冲量、线速度/角速度和运动学模式，以及碰撞形状枚举 Box / Sphere / Capsule / Mesh。`PhysicsSystem` 的职责是：
 
@@ -20,7 +20,7 @@ sources:
 
 Engine 在 `Update` 里用它处理旧有/全局刚体系统，调用带一个单调递增的 timeline 值；这使物理完成可以与渲染的 timeline semaphore 对齐，也方便后面的 GPU 物理路径同步。物理缓冲和实例数据的更新走 `MemoryPool`/映射内存，不存在每帧 `vkQueueWaitIdle`。
 
-```cpp title="src/core/engine.cpp（第 4498–4505 行：PhysicsSystem 更新）"
+```cpp title="src/core/engine.cpp（第 4524–4531 行：PhysicsSystem 更新）"
 	// Derive the next frame's base timeline value from the renderer's CURRENT timeline
 	// to avoid races where Render advanced farther than our "next" snapshot.
 	uint64_t currentTimeline = renderer ? renderer->GetCurrentTimelineValue() : 0;
@@ -145,3 +145,27 @@ void IntegrateCS(uint3 dispatchThreadID : SV_DispatchThreadID) {
 
 > [!OPTIONAL] 同文件里还有未接线的约束 kernel
 > `physics.slang` 还定义了 `ConstraintSolveCS` 与 binding 5，但宿主当前只创建并 dispatch `IntegrateCS / BroadPhaseCS / NarrowPhaseCS / ResolveCS` 四个管线，没有创建约束求解管线，也没有在 `SimulatePhysicsOnGPU()` 中绑定约束缓冲或 dispatch 它。请把它当成扩展点，不要当作现有物理功能。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Vulkan physics](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Subsystems/05_vulkan_physics.html) 讨论 compute 处理物理的直觉；[Advanced Vulkan Compute](https://docs.vulkan.org/tutorial/latest/Advanced_Vulkan_Compute/introduction.html) 可作 compute dispatch/同步基础。本页的 PhysicsSystem 是自研 GPU 刚体，它不是 Jolt 的封装。先修是 storage buffer、刚体积分与碰撞求解。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **CPU 刚体/成熟引擎（Jolt 等）**：功能齐全、调试工具多；CPU 开销大，复杂约束要桥接。
+> - **GPU 计算物理（本引擎）**：把刚体状态与求解放 compute；可将大量简单刚体并行，但要处理数据同步、CPU 读取与不稳定数值；
+> - **混合/CPU 权威 + GPU 辅助**：稳定但复杂；当前没有统一方案。
+>
+> **为什么本引擎没有采用、会遇到什么**：本引擎的 PhysicsSystem 默认强制 GPU-only，且没有 CPU 回退；构造/初始化失败不是“切到 CPU 继续”。接口只有一些形状/刚体，不支持角色/道具/地形那些 Jolt 职责。它看不到 Jolt 的世界；物理步/信号/帧槽有自己的时间线。当前不能把它当成所有物理解。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可把 self-研系统缩小到特定场景（如大量简单刚体），把一般物理给 Jolt；或反过来迁移并删除旧系统。需要数值稳定/性能对比与行为兼容性验证。当前都没做。
+
+## 读完自检
+
+- PhysicsSystem 的 GPU-only 是什么含义？失败时会怎样？
+- 它和 CharacterSystem 的 Jolt 世界有自动同步吗？

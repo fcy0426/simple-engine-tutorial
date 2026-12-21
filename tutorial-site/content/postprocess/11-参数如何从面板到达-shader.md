@@ -72,3 +72,27 @@ SSAO、DOF、exposure、tonemapOp 都遵循同一条路径。`RenderFeatures` �
 7. 用固定场景的截图与开关对比验证。
 
 这七步在 [扩展指南的“新增一个渲染开关/参数”](extension-guide/03-菜谱-2新增一个渲染开关参数.md) 中会再次出现；如果只改了前两步，最后得到的通常是一个“能拖但没有效果”的滑杆。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Input handling](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/GUI/03_input_handling.html) 讲 UI 输入，[Push constants](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/03_push_constants.html) 讲常量传递。本页用 Motion Blur 展示 RenderFeatures → ApplyRenderFeatures → PostProcessSettings → UBO/push → shader 的链条。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **UI 直接传 shader 参数**：链路短，但破坏唯一状态源，也不易保存/复现；
+> - **全局 settings + 每帧镜像**：本引擎用法，利于共享/序列化，但字段多、映射易漏；
+> - **描述符/常量自动绑定（reflection）**：能由代码生成，减少重复；当前主要是手工结构体与常量。
+>
+> **为什么本引擎没有采用、会遇到什么**：每增加一个参数，需要从 RenderFeatures 到多个消费者都接线；只改 UI 只会得到“能拖但无效果”的滑杆。当前没有自动字段完整性测试；有的参数只在某条路径/某个 pass 消费。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以从一份 schema 生成字段、UI 和映射并做一致性测试；更现实的第一步是自动 grep/校验“每个字段是否有消费者”。当前未做。
+
+## 读完自检
+
+- 为什么一个参数在 UI 里改得动还不够证明它已达到 shader？
+- 你可以指出哪一个字段没有经过 PostProcessSettings，而直接进入 UBO 吗？

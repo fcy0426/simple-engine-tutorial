@@ -45,3 +45,27 @@ summary: 当前角色控制器基于 Jolt 的 CharacterVirtual：
 - 引擎里的自由相机、轨道相机与角色相机之间有明确的“归属”交接：角色接管时会暂停轨道相机，并做约 0.25 秒的朝向过渡，避免瞬间鞭抽。
 
 具体输入路由与指针捕获见第 12 章；这里只强调：相机不是角色系统的私产，而是引擎与角色系统之间的一个显式所有权状态。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Ragdoll handoff](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Physics_Integration/04_ragdoll_handoff.html) 与 [Physics basics](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Subsystems/04_physics_basics.html) 提供刚体/关节/约束的背景。本页的 CharacterVirtual、凸包、ragdoll 与相机 hook 是 SimpleEngine/Jolt 具体实现；先修是碰撞形状与关节约束。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的常见做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **用动态刚体胶囊直接控制角色**：物理自然，但移动控制/台阶/无缝爬坡需要约束和力，难以稳定；CharacterVirtual 提供更适合的字符控制器。
+> - **CharacterVirtual + 凸包/胶囊（本引擎）**：可做台阶/斜坡滑动，但不能自动与所有动画/IK 调和；凸包比胶囊更贴合也更容易出现卡住。
+> - **射线/胶囊扫掠的自行控制器**：不引入 Jolt，轻量；需要自己处理台阶、斜坡和碰撞反应。
+>
+> **为什么本引擎没有采用、会遇到什么**：角色和布娃娃用手工状态切换/约束而不是全物理；没有完整程序化 IK/落脚。CharacterVirtual 不是刚体，推道具要显式施加冲量；动作与物理的边界有特例。Jolt 与自研 GPU PhysicsSystem 是两个世界，不互相传递状态。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可把角色碰撞体和动画/IK 参数联动，或用 character 实体做布娃娃覆盖层；要处理与旧 PhysicsSystem 的桥接和数据交换。当前没有双向桥接。
+
+## 读完自检
+
+- CharacterVirtual 为什么适合控制角色却不会自动推动道具？
+- 布娃娃与动画的切换需要哪些状态，缺哪一个会造成姿态跳变？

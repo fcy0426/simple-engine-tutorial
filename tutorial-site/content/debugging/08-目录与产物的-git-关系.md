@@ -35,3 +35,27 @@ out/
 
 > [!TIP] 环境相关文件
 > 不要把带本机盘符、用户名或绝对路径的配置文件提交；它们会让其他机器上的构建直接失败，也会在 diff 里泄漏本机环境信息。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [CI/CD](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Tooling/02_cicd.html) 与 [Extensions](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Tooling/05_extensions.html) 强调构建产物/环境可重复；本页处理 logs/crashes/captures 等运行证据不能入库的实践。先修是 Git 忽略规则和“源资产 vs 生成物”。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **把运行日志/截图都提交**：证据齐全易查，但数据大、带路径/隐私、很快过时；
+> - **全部忽略并只留口头结论**：仓库干净但无法复核历史；
+> - **分层管理（建议）**：忽略可再生的日志/截图，保留小体积的失败样例与文字摘要/复现脚本；本页倾向这种折中。
+>
+> **为什么本引擎没有采用、会遇到什么**：运行时日志、崩溃 dump、截图与 Aftermath 通常是本机环境证据，不应进 git；但某个最小 bug 的日志片段可能值得作为 issue 附件而不是源码。当前没有统一 `.gitignore` 与存档策略；不同平台/工具路径可能漏。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可在 `docs/evidence/` 放小型脱敏摘要 + 校验和，原始大文件存对象存储；或提供采集脚本。当前主要靠手动。
+
+## 读完自检
+
+- 如何区分“构建需要”的文件和“调试产生”的文件？
+- 为什么把整个 captures 文件夹提交会伤害后续维护？

@@ -31,3 +31,27 @@ summary: Ray Query 一致性检查表不是形式清单，而是提交前的双�
 - **验证层漏检**：只在某一种构建预设或某一个场景里验证，换场景/退出重启才暴雷。
 
 最后，不要只勾“做过”，在提交说明里留下对应的截图、日志或命令输出。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [CI/CD](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Tooling/02_cicd.html) 与 [Ray Query Reflections](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Reflections_and_Transparency.html) 提供了检查工具与光追示例；本页不是新算法，而是让提交时必然过双路径检查的流程。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **人工勾选清单**：易理解、执行成本低，但可跳过/遗忘；
+> - **自动截图/数值比较**：能持续执行，但噪声/GPU差异需容差；
+> - **根据功能类型选择范围**：小改动只跑相关测试，节省时间；本页倡导但还是靠人执行。
+>
+> **为什么本引擎没有采用、会遇到什么**：检查表若是“形式”，容易被忽略；当前没有 PR 模板/CI 强制的 double-path 测试，也没有稳定的 reference scene。为每个检查生成实际证据（截图/日志）成本高。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 把检查表变成 PR 模板 + 可执行脚本，并保留每次捕获的参数、日志与截图；再加容差/区域比较。当前未实现。
+
+## 读完自检
+
+- 一个光照改动最少要在检查表里跑哪几项？
+- 没有留日志/截图，如何知道检查真的跑过？

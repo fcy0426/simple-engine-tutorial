@@ -73,3 +73,27 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 
 > [!NOTE] 拾取为什么要带实例
 > 因为编辑器的变换单位是“实体 × 实例矩阵”。Bistro 里一把椅子可能只是某个大 mesh 的一个实例。如果选择不感知实例，Gizmo 就只能挂在实体原点——而实例化网格的实体原点和几何体常常相隔很远，表现为“手柄卡在世界原点/无法移动”。现在 Gizmo 锚点优先用命中实例的世界矩阵；命中点只在非实例网格上作为回退。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Ray tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 与 [Ray Query Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Rendering.html) 给射线/加速结构的基础；本页把 Ray Query 用于“鼠标 Ctrl+左键选中实例”。先修是 pick_ray shader 的屏幕坐标→射线、instance ID 和 CPU 回退。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的常见做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **纯 CPU 射线求交**：对 CPU 几何/BVH 做 ray-triangle；无需 GPU 读回，但大场景/蒙皮几何需要 CPU 副本且容易与 GPU 数据不同步。
+> - **GPU ray query 拾取（本引擎）**：屏幕坐标对应射线，查询 TLAS 取 instance ID，再读回 CPU 做选择；能反映当前 GPU 几何，但需要同步/回读。
+> - **颜色/ID 缓冲拾取**：额外渲染/读取 ID；精确处理透明度/遮挡要另行设计，当前没有走。
+>
+> **为什么本引擎没有采用、会遇到什么**：拾取是异步 GPU→CPU 结果；读回可能延迟若干帧，选择时实体/实例可能已销毁，因此要验证 ID 与当前帧是否仍有效。Ctrl+左键和普通拖拽是不同路径；Gizmo 悬停/使用可能屏蔽选择。当前没有选区缓冲/更高层拾取；不同页面的描述可能只适用当时版本。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以引入 GPU ID buffer/对象句柄代际验证或异步拾取队列；要考虑透明、蒙皮、实例和丢失对象问题。现在主要是 Ray Query + CPU 回退。
+
+## 读完自检
+
+- 为什么选择拾取用 GPU ray query 时还要查“结果是否过期”？
+- Ctrl+左键与普通左键属于同一路径吗？谁先拦截？

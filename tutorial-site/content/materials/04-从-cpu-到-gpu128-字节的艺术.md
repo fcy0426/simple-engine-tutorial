@@ -45,3 +45,27 @@ static_assert(sizeof(MaterialProperties) == 128);
 - **Ray Query**：场景加载/TLAS 构建时，把所有用到的材质复制为 `MaterialData[]`，贴图写入合并的 `Sampler2D baseColorTex[2048]` 纹理表；`RefreshRayQueryMaterials` 在编辑材质后刷新。纹理表有上限 `RQ_MAX_TEX = 2048`，越界会跳过需要谨慎处理。
 
 两条路径都调用同一个 `Material::EffectiveValue` / `PackUvTransforms`，所以“在编辑器里改清漆值，光栅与光追同时变”是数据结构保证的，不是两处各写一遍的对齐。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Push constants](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/03_push_constants.html) 与 [Descriptor set layout and buffer](https://docs.vulkan.org/tutorial/latest/05_Uniform_buffers/00_Descriptor_set_layout_and_buffer.html) 说明了“常量如何从 CPU 到 GPU”；Vulkan 规范只保证 128 字节 push constant。本页是在这个约束下做布局工程：标准 PBR 字段用满 push constant，装不下的扩展放逐实体 UBO。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面讨论的是通用技术背景和其它项目的常见做法，不属于 SimpleEngine 当前实现，也不是本仓库的实测结果。**
+>
+> - **全部使用 UBO/SSBO**：容量大、可动态数组；要绑定描述符缓冲，更新粒度较大，访问属性成本也高。
+> - **全部使用 push constant**：最快、无需描述符，但空间小（通常 128 B）；本引擎的材质字段超过这个预算后必须切 UBO。
+> - **bindless / 全局材质表**：一个索引查全部实体，减少绑定；需要大量的描述符索引/表设计，Ray Query 侧已经使用 material 表，但 Raster 不共享同一路径。
+>
+> **为什么本引擎没有采用、会遇到什么**：本引擎的 `MaterialProperties` 与 shader 的 `PushConstants` 依赖严格字节对齐；跨 C++/Slang 的 `static_assert` 是必要的。不同 GPU 的 push constant 最大尺寸并非都刚好 128（规范保证最小），所以超预算要靠 UBO。目前没有统一的动态材质数组，扩展槽是固定预算。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以在保留标准 push block 的同时把扩展参数变成变长 UBO 或 bindless table；先要建立布局校验与两条路径的一致上传。还可以自动产生 C++/Slang 的字段表。尚未实现。
+
+## 读完自检
+
+- 为什么标准 PBR 字段和扩展字段的路径不同？
+- 如果新增一个 float，需要同时改哪两边结构才能不出现错位？

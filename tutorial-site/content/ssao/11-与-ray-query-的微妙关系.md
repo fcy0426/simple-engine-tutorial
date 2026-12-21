@@ -40,3 +40,27 @@ Ray Query 的 GI 默认关闭并非“没有实现”，而是因为一帧的漫
 - 只开 SSAO，观察平面是否保持稳定、缝隙是否只在接触处变暗；
 - 只开 GI，观察间接光是否只出现在受光面附近，并确认 `giStrength` 改变时整体亮度应随之变化；
 - GI + SSAO 同时开时，确认你能分辨哪一部分来自 AO（尤其是平面上的微弱压暗）以及哪一部分来自间接光。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Ray tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 与 [Ray Query Reflections and Transparency](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Reflections_and_Transparency.html) 告诉我们可以用真实射线做间接光/阴影；本页讨论：已经有光线查询时，为什么还保留 SSAO？它们是成本与质量不同的层级，而不是互相替代的同名功能。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库的实测结果。**
+>
+> - **只用 GI/真实 AO**：物理上更统一，但一帧射线数量/噪声/时间累积开销大；本引擎 GI 默认关闭且可选。
+> - **只用 SSAO**：便宜、稳定，但看不到屏幕外遮挡，也不区分直接/间接光。
+> - **两者叠加**：本引擎允许，但 SSAO 会在已有真实遮蔽上再乘暗，需要调低强度或关闭；这是刻意的组合选择，不是自动去重。
+>
+> **为什么本引擎没有采用、会遇到什么**：GI 的收集/降噪、SSAO 的整幅颜色乘子、以及直接光阴影各自独立；把三者当一套“物理正确”的遮蔽会重复压暗。当前没有基于 GI 结果自动降低 SSAO 的算法或统一 AO 通道。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可把 AO 请求统一成“可见性积分”接口，由 SSAO、GI 或 RTAO 提供不同成本估计，再按场景预算切换；这需要重做材质环境项与数据约定，很大。当前只在文档层面比较。
+
+## 读完自检
+
+- 打开 GI 和 SSAO 后，暗部为什么可能比只开 GI 更黑？
+- 如果只能保留一个，你会按什么场景和预算选择？

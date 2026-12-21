@@ -50,3 +50,27 @@ height 槽是 PBR 管线自带的引擎扩展，而不是 `KHR_texture_transform
 - 光栅侧为它准备单独的“不剔除”PBR 管线变体；
 - 片元用 `SV_IsFrontFace` 判断当前看到的是否背面，背面时翻转几何法线与切线基；
 - 双面物体不参与深度预通道，否则共面的背面卡片在预通道就输掉等深测试，出现“只显示一半”。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Texture mapping: Images](https://docs.vulkan.org/tutorial/latest/06_Texture_mapping/00_Images.html)、[Combined image sampler](https://docs.vulkan.org/tutorial/latest/06_Texture_mapping/02_Combined_image_sampler.html) 与 [GLTF/KTX2](https://docs.vulkan.org/tutorial/latest/15_GLTF_KTX2_Migration.html) 教你把图像和采样器交给 shader；本页处理的是更多“非纹理字段”：glTF 的 `Material` 默认值、KHR`_material` 扩展与槽位缺省。先修是 glTF 的 JSON 结构和图像加载的基本流程。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面讨论的是通用技术背景和其它项目的常见做法，不属于 SimpleEngine 当前实现，也不是本仓库的实测结果。**
+>
+> - **导入时把所有字段一次性展平到引擎内部结构**：本仓库 `ProcessMaterials()` 的做法，读取快、运行时简单；但遇到新扩展要改解析器与结构。
+> - **运行时保留 glTF 原始 JSON，按需查字段**：扩展容易支持，但 shader 上传前仍要解析，热路径难、错误容易延迟。
+> - **独立中间材质格式（如 MDL/USD）**：跨 DCC 工具，但需要转换器与工具链，不适合作为这个课程引擎的第一步。
+>
+> **为什么本引擎没有采用、会遇到什么**：本仓库把扩展字段的缺省语义写在字段初值里：只有文件真的写了字段才覆盖默认值。这样不需要全局材质模板，却要求解析器逐个扩展准确实现缺省规则；材质资产字段（例如 KHR_materials_transmission 的颜色/系数）在某些路径仍可能只被部分消费，不能用“存在字段”推断“效果已完全一致”。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以把 glTF 的材质 schema 变成表驱动验证器，列出每个字段的默认值、两条路径是否消费、支持范围。当前是手工实现解析与文档；自动生成 schema 报告还没有。
+
+## 读完自检
+
+- 如果一个 KHR 扩展不在文件里，它的语义应该来自哪里？
+- “字段被读进 Material”与“最终 shader 使用它”之间还缺哪几步？

@@ -116,3 +116,27 @@ void CalculateAngles(float3 sourceDir, float3 listenerForward, float3 listenerUp
 ```
 > [!NOTE] 音频代码的边界
 > 这不是一个成熟的商用音频中间件：没有 HRTF 数据集质量保证、没有遮挡/混响空间（除了 shader 参数里的简单混响混合）、WAV 解析器也相对简单。角色与场景中的调试 ping 源才是主要演示内容。修改时优先保证“不阻塞主线程、听者与相机同步、失败不崩”。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Audio basics](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Subsystems/02_audio_basics.html) 与 [Vulkan audio](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Subsystems/03_vulkan_audio.html) 提供音频设备/缓冲基本知识；本引擎选用 OpenAL Soft 作为播放后端，并在其上接入 HRTF 预处理。先修是采样率/声源/监听者/双耳空间化。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **CPU/OpenAL Soft 内置 HRTF**：成熟直接、平台广；但 customization/成本由库控制。
+> - **iOS/其他音频引擎（FMOD/Wwise/Android audio）**：功能/工具强，授权或平台依赖不同；
+> - **本引擎的自定义 compute HRTF**：用 shader 做方向/卷积，可自定义算法/数据；需要音频线程↔GPU同步、数据格式和头部模型，当前有实验性/可回退路径，不等于完整物理声学。
+>
+> **为什么本引擎没有采用、会遇到什么**：本引擎的 HRTF 只在具有相应后端/数据时才有意义；没数据时会用默认或其它空间化。音频线程、OpenAL 上下文与 Vulkan compute 不是同一个时钟/线程，更新 listener 的时机也可能滞后（AudioSystem::Update 在相机控制之前）。当前没有完整混响/遮挡/声传播，也没有自动化听感测试。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以让监听者从本帧最终相机更新、补声学遮挡/混响或加载标准 SOFA/头部数据；需要音频 API/线程同步与离线测量。尚未做。
+
+## 读完自检
+
+- OpenAL 的播放线程、Vulkan 的 HRTF compute 与相机更新之间，哪些是异步/可能延迟的？
+- 为什么“有 HRTF shader”不等于已经在所有音源上生效？

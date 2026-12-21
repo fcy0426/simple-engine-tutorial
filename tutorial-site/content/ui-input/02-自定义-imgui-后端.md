@@ -69,3 +69,27 @@ float4 PSMain(VSOutput input) : SV_TARGET
 `createFontTexture()` 在 Windows 上尝试 `C:/Windows/Fonts/segoeui.ttf`（再退 tahoma/arial），以 `16px × contentScale` 烘焙，并传递 `GetGlyphRangesChineseSimplifiedCommon()`，让中文面板有可显示的字形。找不到字体时退回 ImGui 默认点阵字体——此时中文很可能显示为方块或缺失，需要安装系统字体或换字体路径。
 
 字体图集上传为单独的 `R8G8B8A8_UNORM` 图像，配采样器和单个 descriptor set，最终由 ImGui shader 采样。面板缩放通过 `content_scale` 调整字体与间距，避免高 DPI 下文字发虚。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [GUI: Vulkan integration](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/GUI/05_vulkan_integration.html) 和 [ImGui setup](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/GUI/02_imgui_setup.html) 会展示 renderer backend 的常规流程。本引擎没用 imgui_impl_glfw/vulkan，而是自行实现事件注入、字体/顶点/索引上传、绘制命令绑定；先修是 ImGui 绘制数据结构与 Vulkan 描述符/管线。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的常见做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **官方后端**：成熟、少 bug、自动处理平台差异；但引擎需要自己的多窗口/区域布局、自定义视口、额外输入门控时，官方后端也要定制。
+> - **自写后端（本引擎）**：能实现 dock/viewport/输入顺序等定制；工作量与维护成本更高，字体/DPI/裁剪等细节要自己做。
+> - **用其他 UI 框架**：如 retain mode/系统 UI，集成方式完全不同；当前未采用。
+>
+> **为什么本引擎没有采用、会遇到什么**：这只后端把 ImGui 的顶点/索引、纹理和描绘调用自己上传；需要手动处理 sRGB、字体图集、DPI、裁剪、输入事件的双重投递和同步。某些行为（屏幕坐标、剪裁、键位映射）在 ImGui 版本升级时容易变；当前测试没有覆盖所有平台。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以逐步补齐 DPI/IME/无障碍、提取 UI 的事件和缓冲区调试信息；或把 ImGui 后端部分改成共享库。尚未做。
+
+## 读完自检
+
+- 自定义后端要替代官方后端负责哪三类工作？
+- 为什么“能画出 ImGui 窗口”并不能证明输入/裁剪/高 DPI 都对了？

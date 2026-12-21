@@ -67,3 +67,27 @@ glfwSetFramebufferSizeCallback → WindowResizeCallback  → resizeCallback(w, h
 4. 注意模态未保存询问打开时，鼠标事件仍会转发给 ImGui，但 Engine 的路由到这里就停止——这不是回调没到，而是门控拦住了。
 
 这条链的职责边界是：Platform 只翻译并派发事件，Engine 决定事件归谁，具体消费者（相机、角色、Gizmo、ImGui）不直接读 GLFW。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Window surface](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/01_Presentation/00_Window_surface.html) 先讲窗口/平台；[GUI: Input handling](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/GUI/03_input_handling.html) 讲输入怎样到达 UI。本页的特别之处是这里用 GLFW 回调 → Platform → Engine 的显式链，且 ImGui 的 Ctrl 状态不可靠地只反映上一帧，所以 Engine 自己记录 `ctrlHeldDown`。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的常见做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **使用 ImGui 官方 GLFW 后端**：少写转发，但引擎还需要自己的输入路由/拾取/角色相机，会在谁先消费事件上冲突。
+> - **每帧轮询键盘状态**：能读“现在是否按下”，但不是事件；会漏快速按下/松开和字符输入。
+> - **回调直接改变相机/角色（本引擎路由前）**：代码短，但会绕过 UI/Gizmo/模态的门控；输入顺序不能保证。
+>
+> **为什么本引擎没有采用、会遇到什么**：当前桌面和 Android 各自注册一次回调；他们共用引擎的 handle* 入口，但平台/扩展不同。输入时间的语义（回调发生在帧外）和 ImGui 上一帧的 KeyCtrl 是两个时间源；如果新加一个后端或事件源，必须同步路由与门控，否则会出现面板抢不到或多触发。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以加“输入日志/门控 trace”开关，记录每个事件被哪条规则消费；也可能做输入重放用于测试。都是展望，当前没有正式的输入录制/回放。
+
+## 读完自检
+
+- 为什么不能只看 `ImGui::GetIO().KeyCtrl` 来判断 Ctrl+左键？
+- 如果一个面板完全收不到点击，你先验证注册是否存在于桌面路径，还是先查 UI 绘制？

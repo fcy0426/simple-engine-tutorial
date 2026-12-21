@@ -73,3 +73,27 @@ struct GeometryInfo {
 
 > [!DANGER] 这里有一个真实的一致性风险
 > 命中点的“几何位置”来自加速结构/当前 refit 后的 BVH，而“属性读取”来自 buffer device address 指定的缓冲。两者若是同一网格的静置版本，命中会出现在正确位置但法线/UV 属于静置姿态。读这段代码时请以实际构建路径为准，不要仅因“角色能投出影子”就认为二次射线属性一定正确。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+主教程 [Ray tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 的 TLAS/BLAS 是这里的基础；[Ray Query Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Rendering.html) 展示在引擎里怎么给实例写 geometry。本页把每次重建时的 BLAS/TLAS 与两张实例属性表对齐起来，先修是加速结构的 instance/geometry 字段。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用图形学背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **每个实体独立 BLAS**：简单（改一个网格只重建它），但共享网格的大量实例会浪费显存与构建时间。
+> - **按网格共享 BLAS + 实例 TLAS（本引擎）**：MeshComponent 去重，实例各写 transform/customIndex；需要 instance ID→实体/材质的映射。
+> - **GPU-driven/动态几何（compaction、morph 等）**：更复杂，需要同步与多阶段构建；本引擎没有采用完整 GPU-driven BLAS 构建。
+>
+> **为什么本引擎没有采用、会遇到什么**：本引擎的 BLAS 按唯一网格去重，但动态变形（GPU 蒙皮）需要 refit 或重建，实例表也依赖 CPU 上传时的索引一致。当前没有并行加速结构构建/压缩或全 GPU 驱动；每帧 TLAS refit 只能维护每个实例，不代表能自动修复网格拓扑变化。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以把 BLAS/TLAS 重建性能与内存列成表，逐步考虑 build compaction、动态几何并行更新；需要确保 Raster 的实例索引和 Ray Query 两张表一致。尚未实现。
+
+## 读完自检
+
+- 为什么 BLAS 可以共享，而实例的 transform/customIndex 必须独立？
+- 蒙皮网格改变了顶点，应该更新 BLAS 还是 TLAS？

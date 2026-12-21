@@ -80,3 +80,27 @@ float computeCoC(float depth, float focus, float range) {
 - 将 `focusDistance` 调到场景中一个前景物体的深度，观察它变清晰、背景变糊；再调小 `focusRange`，清晰区间变窄。
 - 把 `bokehRadius` 从 2 调到 8，观察同一 CoC 下的采样半径与成本；它直接乘在每个样本的像素偏移上。
 - 分别切换 Raster / Ray Query，确认同一深度值没有被二次线性化；如果 Ray Query 画面“整体失焦”，优先检查 `linearize` 与深度来源。
+
+<!-- depth-expansion-v2 -->
+
+## 从官方教程走到这一页
+
+官方 [Depth buffering](https://docs.vulkan.org/tutorial/latest/07_Depth_buffering.html)、[Multisampling](https://docs.vulkan.org/tutorial/latest/10_Multisampling.html) 与 [Combined image sampler](https://docs.vulkan.org/tutorial/latest/06_Texture_mapping/02_Combined_image_sampler.html) 提供深度/采样基础。本页实现的是 gather DOF（从中心向外环采样），不是真实镜头散射。
+
+> [!COMPARE] 同一目标的其它路线（本引擎未采用）
+> **下面是通用技术背景和其它项目的做法，不属于 SimpleEngine 当前实现，也不是本仓库实测结果。**
+>
+> - **Gather DOF（本引擎）**：每个输出像素反查周围样本，权重按 CoC；实现清晰，但全分辨率 16 次采样成本高。
+> - **Scatter/点精灵（bokeh quads）**：每个像素根据 CoC 画散斑；对极度失焦更像镜头，但重叠/排序和填充率问题多。
+> - **分层降采样/半屏固定镜头**：工业常用，能降成本；需要 tile-max CoC、上下采样混合等基础设施，当前没有。
+>
+> **为什么本引擎没有采用、会遇到什么**：当前没有单独降采样 DOF 链，16 个全分辨率 ring 样本随着分辨率增长；它用 5×5/有限采样近似散景，不支持真正的圆/多边形光圈。最大半径由 `bokehRadius` 限定；近距离 CoC 为负会用于权重，采样域也受屏幕边界限制。
+
+
+> [!FUTURE] 如果继续扩展这个引擎
+> 可以先做 tile 化半采样、COC 屏幕下采样或圆形 bokeh shaping；要处理深度不连续、半透明与性能。当前只作为扩展方向。
+
+## 读完自检
+
+- CoC 正负分别代表焦点前还是后？为什么权重同时看中心与样本的 CoC？
+- Gather DOF 为什么会对边缘过渡产生 halo，而不是真实镜头散景？
