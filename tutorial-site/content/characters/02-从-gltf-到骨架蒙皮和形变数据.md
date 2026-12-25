@@ -41,3 +41,9 @@ sources:
 
 - 为什么蒙皮后的顶点缓冲可以成为 Raster 与 Ray Query 的共同来源？
 - Linear blend 与 DQS 在关节弯曲时各会出现哪种视觉故障？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/scene/model_loader.cpp` 找 skeleton/skin/morph 加载，进入 `src/scene/skeleton.h` 和 `animation_component` 了解绑定数据。
+2. 检查 `src/scene/mesh_skin_data.h` 与 `render/character_render.cpp` 的蒙皮输入（骨索引/权重/morph），以及 BLAS 构建使用的顶点来源。
+3. 导入一个新 glTF 时先用最小模型验证骨数/权重和缺切线；不要直接改 shader。若缺某个扩展，先判断是加载器还是蒙皮/光追路径没有消费。

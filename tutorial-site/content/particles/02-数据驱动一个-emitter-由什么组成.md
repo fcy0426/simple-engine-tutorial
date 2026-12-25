@@ -82,3 +82,9 @@ sources:
 
 - 为什么不能把“存在 force 字段”直接当作这个 emitter 已经有某种力？
 - 数据驱动设计在什么情况下会到达限度，必须改 shader？
+
+## 回到代码：按这个顺序
+
+1. 打开 `src/particles/emitter_desc.h` 与 `emitter_loader.cpp`，逐个字段找默认值、必填、范围与 JSON 名；找到当前装载的文件前缀。
+2. 在 `src/particles/particle_system.cpp` 搜 emitter 创建：确认这些字段如何变成 GPU 结构体、预算和 descriptor，而不是只在 UI 里有值。
+3. 新增字段照 `emitter_loader`（解析）→`emitter_desc`（结构）→`particle_system`（上传）→compute/billboard（消费）顺序改；先用最小 emitter 验证再改复杂场景。

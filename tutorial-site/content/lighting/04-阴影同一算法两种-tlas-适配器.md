@@ -86,3 +86,9 @@ float evaluateShadowVisibility<T : IShadowTracer>(T tracer, ShadowSample s)
 
 - 为什么一句“阴影算法共享”不能推出“阴影开销为零”？
 - 当光从太阳变成点光时，发射体/采样核要换哪些参数，不能直接复用原 shadow map 公式？
+
+## 回到代码：按这个顺序
+
+1. 在 `shaders/common/shadow_utils.slang` 找可见性/采样函数，确认它怎样查询 TLAS 以及 Raster/Ray Query 各自的入口。
+2. 在 `src/render/renderer_ray_query.cpp` 找 TLAS/BLAS 构建与 refit，在 `renderer_rendering.cpp` 找每帧何时 refit、何时重建。
+3. 需要软影/其他阴影方法时，把它作为开关/对照接入而不是改共享内核：先保留现有一致性基线，再改 `RenderFeatures` 的 shadowSamples 等写入和两路 UBO，逐个验证 shadow visibility。

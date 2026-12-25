@@ -32,6 +32,21 @@ if (q.CommittedStatus() == COMMITTED_TRIANGLE_HIT) { ... }
 > [!NOTE] 为什么不用传统光追管线的 any-hit
 > 使用 `RayQuery` 是引擎从“光栅为主、光追为辅”的架构演化来的：它可以直接复用已有的 Raster 后处理、descriptor、物理和编辑器，代价是不能使用硬件 any-hit shader 与 SBT 管线的专用优化。OMM 课程模块（第 18 章）尝试在这个限制下接入 `VK_KHR_opacity_micromap`，把微三角形的透明度状态前置到加速结构；但当前主线只编译了模块，尚未实例化、注册 provider 或填充 `useOpacityMicromapShadows`。
 
+
+<!-- raw -->
+<figure class="diagram">
+  <div class="diagram-head"><span class="diagram-kicker">流程图 · TRACE RAY LOOP</span><strong class="diagram-title">一个候选三角形怎样变成一次命中</strong></div>
+  <div class="flow">
+    <div class="flow-step"><b>TraceRayInline</b><small>发起一条射线，目标 TLAS</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step hot"><b>q.Proceed()</b><small>取得下一个候选或结束</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step"><b>读取候选</b><small>instance / geometry / 材质与 alpha</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step cyan"><b>alpha 测试</b><small>遮蔽几何可采纹理；不通过就继续循环</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step green"><b>Commit / 结束</b><small>通过则提交，返回最近命中</small></div>
+  </div>
+  <figcaption><b>怎么读：</b>图中把循环写成直线，但 2→3→4 在源码里是一个反复 Proceed 的候选循环；没有 any-hit shader，所以 alpha 采样发生在 shader 自己手中。每个候选都可能采样纹理，候选多时成本上升；当前主线没有 OMM/硬件 any-hit 来替这个循环。</figcaption>
+</figure>
+<!-- /raw -->
+
 ## 从官方教程走到这一页
 
 官方 [Ray Query Reflections and Transparency](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Reflections_and_Transparency.html) 与 [Ray Tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 展示候选命中/any-hit 的概念；本引擎没有 any-hit shader，所有 alpha 判定都在 traceRay() 的候选循环里。先修是 `Proceed()` / `CommitNonOpaqueTriangleHit()` 与 alpha 纹理采样。
@@ -53,3 +68,9 @@ if (q.CommittedStatus() == COMMITTED_TRIANGLE_HIT) { ... }
 
 - 为什么 Ray Query 的 alpha 测试会增加“候选”成本，而不仅是采样成本？
 - 什么情况下可以用 any-hit pipeline，而本引擎为什么没有用它？
+
+## 回到代码：按这个顺序
+
+1. 在 `ray_query.slang` 的 `traceRay()` 找 `RayQuery`/`TraceRayInline`、`Proceed()` 循环、候选三角形与 `CommitRayQuery()` 条件。
+2. 在 shader 中搜 alpha 测试的采样（baseColor × baseColorFactor、alphaMode）与命中信息填充；确认每个候选的 return 路由。
+3. 要加 any-hit 或 OMM 时，不要直接改当前循环语义：先看 `OmmIntegration` 是否接线、设备能力是否支持，再在新的能力开关下实现并验证候选数与 alpha。

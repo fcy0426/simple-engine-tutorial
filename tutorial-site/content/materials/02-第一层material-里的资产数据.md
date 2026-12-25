@@ -72,3 +72,9 @@ height 槽是 PBR 管线自带的引擎扩展，而不是 `KHR_texture_transform
 
 - 如果一个 KHR 扩展不在文件里，它的语义应该来自哪里？
 - “字段被读进 Material”与“最终 shader 使用它”之间还缺哪几步？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/scene/model_loader.cpp` 找 `ProcessMaterials()` 对 glTF core、MR 纹理和 KHR 扩展的读取，列出每个字段的默认值来自哪里。
+2. 在 `src/scene/material*.h` 或 `Material` 结构定义中找这些字段；确认缺省字段是用初值兜底，不存在全局材质模板。
+3. 挑一个 KHR 扩展（如 transmission）从 JSON 读取追到 `Material` 的对应成员，再看 `pbr.slang`/`ray_query.slang` 是否消费；没有消费的字段先记为“未打通”，不要把它加到通用 UI 上。

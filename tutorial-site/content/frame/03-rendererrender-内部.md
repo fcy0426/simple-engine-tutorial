@@ -97,6 +97,23 @@ else
 > [!NOTE] ImGui 的“一帧”横跨 Update 与 Render
 > `ImGuiSystem::NewFrame()` 在 `Engine::Update()` 里调用，各个面板的绘制代码也在这时执行（记录 draw list 并发请求）；真正把 draw list 变成 GPU 命令的 `ImGuiSystem::Render()` 则在 `Renderer::Render()` 的最后。因此“渲染开关”在面板里改动后，同一帧稍后的 `ApplyRenderFeatures()` 就能读到；而 `CharacterSystem::update()` 在面板绘制之前已运行，它的 spawn/despawn 请求要到下一帧才会被应用。判断一个 UI 修改何时生效，要看对应消费者排在面板绘制之前还是之后。
 
+
+<!-- raw -->
+<figure class="diagram">
+  <div class="diagram-head"><span class="diagram-kicker">流程图 · PER FRAME</span><strong class="diagram-title">Renderer::Render 的阶段顺序（主干）</strong></div>
+  <div class="flow">
+    <div class="flow-step hot"><b>ApplyRenderFeatures</b><small>先把开关和派生环境同步到一条真相</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step"><b>等待帧槽</b><small>用 timeline/fence 等上一轮 GPU 用完槽</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step"><b>加载/资源阶段</b><small>加载状态、纹理任务、实体预分配</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step"><b>共享入口</b><small>两路径共用的数据、蒙皮、AS 更新</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step"><b>选择路径</b><small>Raster 或 Ray Query 的主输出</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step"><b>后处理链</b><small>SSAO→DOF→Motion Blur→Bloom→合成</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step green"><b>UI 与提交</b><small>ImGui 绘制合成、提交与 Present</small></div>
+  </div>
+  <figcaption><b>怎么读：</b>图中只画主干，很多分支（加载时早期返回、Ray Query 回退 Raster、无深度/无场景跳过）在页正文里展开。注意“开关同步”是帧首的一步，而“选择路径”不是唯一读取模式的代码：描述符更新、TLAS refit、粒子和 UI 都有各自的判断。读这张图时把每个框当作源码阶段，遇到名字就回到 Render() 的实际调用点确认。</figcaption>
+</figure>
+<!-- /raw -->
+
 ## 从官方教程走到这一页
 
 官方 [Rendering Pipeline](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Engine_Architecture/05_rendering_pipeline.html) 先讲 command buffer 的录制、提交与等待，并把渲染流程拆成可管理的阶段；本页面对的是一个超过数千行、仍在同一个函数里的实现。读它时应先把“多阶段”当作章节的索引，而不是试图一次记住所有变量。
@@ -118,3 +135,9 @@ else
 
 - 你能指出一个 Render 中“只碰共享数据”的阶段和一个“决定路径”的阶段吗？
 - 看到仓库里有 RenderGraph 文件时，为什么不能直接认为当前主循环使用它？
+
+## 回到代码：按这个顺序
+
+1. 打开 `src/render/renderer_rendering.cpp` 的 `Renderer::Render()`，用函数内的标题/注释切出：开关同步、帧槽等待、资源推进、共享 work、路径选择、后处理与 UI。
+2. 在 `src/render/renderer.h` 对照 `RenderFeatures`/render mode/资源成员，确认每个阶段改的是共享状态还是某一路径的 GPU 资源。
+3. 对想改的 pass，先在入口记录“输入目标、输出目标、依赖的路径”，再到 `renderer_rendering.cpp` 搜该 pass 的调用点；改完用同场景 Raster 与 Ray Query 截图对比。

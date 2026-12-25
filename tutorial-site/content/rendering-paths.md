@@ -26,5 +26,22 @@ SimpleEngine 有两套渲染实现，但只有**一条世界**：同一批实体
 本引擎的取舍是：没有 G-Buffer、没有 SBT 级光追管线；Raster 用分块光照，Ray Query 用 compute 循环，阴影则统一经 TLAS 求交。这样学习路径短、共享数据清楚，但双路径代码重复、alpha any-hit 昂贵、切换和 TLAS 生命周期复杂。本章不宣传一个“万能渲染器”：不少现代技术只是对照或在其它课程中才能看到；当前仓库有实验性 RenderGraph 和旧 pass，但不在主路径。未来可以自动化跨路径验收、检查纹理/材质一致性或实验 cluster；必须先能编译、截图并分辨路径差异。
 
 <!-- raw -->
+<figure class="diagram diagram-roadmap">
+  <div class="diagram-head"><span class="diagram-kicker">CHAPTER FLOW · 章导读</span><strong class="diagram-title">本章阅读流程：从“两条路径的对照”到“小结”</strong></div>
+  <div class="flow">
+  <a class="flow-step hot" href="rendering-paths-两条路径的对照.html"><b><span class="num">01</span>两条路径的对照</b><small>主线代码里，光栅 PBR 的直射阴影已经统一由 shaders/common/shadow_utils.slang 通过 RaytracingAccelerationStructure 查询 TL…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="rendering-paths-开关一个结构一次同步.html"><b><span class="num">02</span>开关：一个结构，一次同步</b><small>所有渲染开关只有一个结构 RenderFeatures：本页用真实源码解释字段、ApplyRenderFeatures() 的同步顺序、按路径分发 UBO 的位置，以及 currentRender…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="rendering-paths-raster-路径深度分块光照与绘制.html"><b><span class="num">03</span>Raster 路径：深度、分块光照与绘制</b><small>在 shaders/compute/forward_plus_cull.slang 里，一个 16×16 的 workgroup 负责屏幕上的一个 tile（瓦片）。每个 invocation 以…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="rendering-paths-ray-query-路径一个-compute-shader-的像素遍历.html"><b><span class="num">04</span>Ray Query 路径：一个 compute shader 的像素遍历</b><small>Ray Query 不是传统意义上的“光追管线”（没有 ray generation / miss / closest-hit shader 的分工），而是一个 compute shader 内联…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="rendering-paths-共享边界功能必须回答的两条路径问题.html"><b><span class="num">05</span>共享边界：功能必须回答的两条路径问题</b><small>这个项目有一条写入规范、也被反复验证的硬约束：任何“看得见”的功能，必须在 Raster 与 Ray Query 下等价可用。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="rendering-paths-切换模式时发生了什么.html"><b><span class="num">06</span>切换模式时发生了什么</b><small>切换路径不是重建一套渲染器：RequestRenderModeSwitch() 会校验可用性、按需请求 TLAS，并让所有实体的 PBR 描述符集失效重写；本页按源码拆开这条路径。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="rendering-paths-哪些路径容易误认.html"><b><span class="num">07</span>哪些“路径”容易误认</b><small>读源码时，你会在仓库里看到不少名字，但它们在当前主线中不由 Renderer::Render 驱动：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="rendering-paths-小结.html"><b><span class="num">08</span>小结</b><small>把两条路径的差异收束成三张表：共享的、具路径实现的和只能属于一条路径的内容；再给出一份跨路径新功能的核对清单。</small></a>
+  </div>
+  <figcaption><b>怎么读这张图：</b>每个圆角框都是可点击的小节页面，编号与本章目录一致；箭头是建议的先后阅读关系，不是运行时调用链，也不是说每一节都必须严格串行。先认识两条路径的差别，再通过 RenderFeatures、Raster、Ray Query、共享边界和模式切换把“选择”与“一致性”串起来。先读框里的摘要再决定是否跳读；如果某个概念还不熟，回到官方教程的对应章节补先修，不要只记名词。</figcaption>
+</figure>
+<!-- /raw -->
+
+<!-- raw -->
 <!-- chapter-sections -->
 <!-- /raw -->

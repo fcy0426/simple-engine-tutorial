@@ -53,3 +53,9 @@ summary: Ray Query 一致性检查表不是形式清单，而是提交前的双�
 
 - 一个光照改动最少要在检查表里跑哪几项？
 - 没有留日志/截图，如何知道检查真的跑过？
+
+## 回到代码：按这个顺序
+
+1. 为改动填表：共享数据是否来自同一份来源？Raster 与 Ray Query 的路由、材质表、灯光、阴影是否都接到？
+2. 在 `src/render/renderer_rendering.cpp` 与 `renderer_ray_query.cpp` 找各自入口和 GPU 消费者，按同一输入截图对比。
+3. 验证加载中/首次帧/切换模式与少见的无效数据：有未接线就写“不支持”而不是跳过；用 `node tutorial-site/check.mjs` 与审查记录交卷。

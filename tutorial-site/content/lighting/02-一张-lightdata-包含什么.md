@@ -49,3 +49,9 @@ sources:
 
 - 为什么要给 LightData 的字段同时看 CPU 与 Slang 的结构对齐？
 - 哪个字段是历史遗留，不能说明当前阴影技术？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/render/renderer.h` 找 `LightData`，逐字段与 `shaders/common/common_types.slang` 的同名结构对照，特别看类型、alignment 和 padding。
+2. 在 `renderer_rendering.cpp` 搜 `lightStorageBuffers` 的写入、`lightCount`/UBO 上传，确认数组顺序与 ray query 的访问索引一致。
+3. 增删字段时同时改两份结构并加 constexpr/static_assert 检查，跑一次 Raster 与 Ray Query 的同场景比较；保留的 legacy 字段新写路径不要误用。

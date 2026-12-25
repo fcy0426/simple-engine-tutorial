@@ -47,3 +47,9 @@ summary: 当 GPU 端异常（TDR、越界访存、同步死锁等）发生时，
 
 - 为什么 device lost 后通常不能继续用旧的 device 资源？
 - Aftermath 能提供什么，而不能提供什么？
+
+## 回到代码：按这个顺序
+
+1. 在 `main.cpp`/`engine.cpp` 搜 `VK_ERROR_DEVICE_LOST` 与错误处理，确认目前有没有 Device Lost 回调、aftermath 或 crash reporter 入口。
+2. 在 `src/core/crash_reporter.h` 与日志找能保存的崩溃证据；在 `renderer_*` 查 GPU 侧高风险超时/资源越界的可疑路径。
+3. 复现时固定场景、相机与帧；先验证层 → 最小资源变更 → RenderDoc；不能复现就记录驱动、硬件与复现步骤。不要用“重启就好”代替定位原因。

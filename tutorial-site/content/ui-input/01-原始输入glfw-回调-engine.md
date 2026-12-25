@@ -21,7 +21,7 @@ glfwSetFramebufferSizeCallback → WindowResizeCallback  → resizeCallback(w, h
 
 `Engine::Initialize()` 只注册**一次**这些回调：
 
-```cpp title="src/core/engine.cpp（第 1044–1067 行：桌面输入回调的唯一注册点）"
+```cpp title="src/core/engine.cpp（第 1045–1068 行：桌面输入回调的唯一注册点）"
 	platform->SetMouseCallback([this](float x, float y, uint32_t buttons) { handleMouseInput(x, y, buttons); });
 
 	platform->SetKeyboardCallback([this](uint32_t key, bool pressed) {
@@ -55,7 +55,7 @@ glfwSetFramebufferSizeCallback → WindowResizeCallback  → resizeCallback(w, h
 
 ## 从 GLFW 到 Engine 的三个观察点
 
-1. **注册**：桌面路径只在 `Engine::Initialize()` 注册一次鼠标、键盘、字符与滚轮回调（第 1044–1067 行）。历史 bug 是把它挪进了桌面不会调用的 `InitializeAndroid()`；修复后桌面与 Android 各自保留自己的注册点，不要出现第三条入口。
+1. **注册**：桌面路径只在 `Engine::Initialize()` 注册一次鼠标、键盘、字符与滚轮回调（第 1045–1068 行）。历史 bug 是把它挪进了桌面不会调用的 `InitializeAndroid()`；修复后桌面与 Android 各自保留自己的注册点，不要出现第三条入口。
 2. **入口**：鼠标进入 `Engine::handleMouseInput`，键盘进入 `handleKeyInput`，滚轮进入 `handleScrollInput`；字符回调单独把 Unicode 字符交给 `ImGuiSystem::HandleChar`。入口内部才做路由——是否进 UI、角色、Gizmo 或相机。
 3. **状态**：按键的“是否按下”“Ctrl 是否按下”等状态由 Engine 自己记录；`io.KeyCtrl` 是 ImGui 上一帧的键盘状态，鼠标事件到达时可能还没更新。所以 `Ctrl + 左键` 选择要用 Engine 的 `ctrlHeldDown`，而不是 Query ImGui。
 
@@ -89,3 +89,9 @@ glfwSetFramebufferSizeCallback → WindowResizeCallback  → resizeCallback(w, h
 
 - 为什么不能只看 `ImGui::GetIO().KeyCtrl` 来判断 Ctrl+左键？
 - 如果一个面板完全收不到点击，你先验证注册是否存在于桌面路径，还是先查 UI 绘制？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/core/engine.cpp` 搜 GLFW 回调注册（`glfwSetCursorPosCallback`、按键/滚轮/鼠标按钮）与静态 trampoline，确认唯一注册点和 window user pointer。
+2. 顺着每个回调进入 ImGui_ImplGlfw 与 Engine 的处理器，分清“更新按键状态”和“消费一次事件”；看 UI 后端何时 NewFrame。
+3. 要加一个输入事件：先改 callback 状态机，再在 `Engine::Update()` 或对应帧边界处理，最后更新 UI；不要在 GLFW 回调里直接改 GPU 资源。

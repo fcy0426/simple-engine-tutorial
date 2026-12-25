@@ -74,6 +74,21 @@ struct GeometryInfo {
 > [!DANGER] 这里有一个真实的一致性风险
 > 命中点的“几何位置”来自加速结构/当前 refit 后的 BVH，而“属性读取”来自 buffer device address 指定的缓冲。两者若是同一网格的静置版本，命中会出现在正确位置但法线/UV 属于静置姿态。读这段代码时请以实际构建路径为准，不要仅因“角色能投出影子”就认为二次射线属性一定正确。
 
+
+<!-- raw -->
+<figure class="diagram">
+  <div class="diagram-head"><span class="diagram-kicker">结构图 · RAY QUERY DATA</span><strong class="diagram-title">BLAS/TLAS 与实例属性如何相互指认</strong></div>
+  <div class="flow">
+    <div class="flow-step hot"><b>唯一网格</b><small>按 MeshComponent 去重 → 一个 BLAS</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step"><b>TLAS 实例</b><small>每个实例一份 transform + customIndex</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step"><b>geometryInfoBuffer</b><small>实例级材质/标志等属性</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step"><b>材质表 / 纹理表</b><small>按材质索引取得参数和 sampler2D</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step green"><b>Ray Query shader</b><small>命中后按 instance→material→texture 读属性</small></div>
+  </div>
+  <figcaption><b>怎么读：</b>这是一张<b>结构关系图</b>，不是调用顺序。BLAS 可以共享，但实例的 transform/customIndex 必须独立；命中三角形后，shader 先拿到实例索引，再查实例属性、材质表、纹理表。只要其中一张表的索引/顺序变了，材质就可能串到别的网格；改实例布局或材质上传时要同时核对 C++ 与 Slang 的结构。</figcaption>
+</figure>
+<!-- /raw -->
+
 ## 从官方教程走到这一页
 
 主教程 [Ray tracing](https://docs.vulkan.org/tutorial/latest/18_Ray_tracing.html) 的 TLAS/BLAS 是这里的基础；[Ray Query Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Advanced_Topics/Ray_Query_Rendering.html) 展示在引擎里怎么给实例写 geometry。本页把每次重建时的 BLAS/TLAS 与两张实例属性表对齐起来，先修是加速结构的 instance/geometry 字段。
@@ -95,3 +110,9 @@ struct GeometryInfo {
 
 - 为什么 BLAS 可以共享，而实例的 transform/customIndex 必须独立？
 - 蒙皮网格改变了顶点，应该更新 BLAS 还是 TLAS？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/render/renderer_ray_query.cpp` 搜 BLAS/TLAS 的构建与 refit，找出 `geometryInfoBuffer`、实例数组和 `VkAccelerationStructureInstanceKHR` 的填写位置。
+2. 在 `renderer_ray_query.cpp` 搜 `RefreshRayQueryMaterials`，确认材质表/纹理表大小、索引和 `customIndex` 的顺序。
+3. 增加网格/材质时，先验证“实例条目数 × geometryInfo 长度 × 材质索引范围”三者同步；用一个小场景看 ray query 输出的颜色/法线是否匹配同一实例的 Raster。

@@ -86,3 +86,9 @@ auto hull_result = hull_settings.Create();
 
 - 为什么角色不能直接靠“碰撞”自然推动道具，而要额外施加冲量？
 - 凸包与胶囊碰撞体对台阶/狭窄通道各有什么倾向？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/physics/jolt_world.cpp` 搜物理世界初始化、body creation、step/character interface 的调用；在 `src/character/character_system.cpp` 找谁用 `JoltPhysicsWorld`。
+2. 看 CharacterVirtual 的 shape/capsule 与 move/ground state 如何转成角色变换与动画状态；在 `src/character/character_system.cpp` 中搜 Update 读取的顺序。
+3. 修改角色物理：先说清是 CharacterVirtual 还是刚体布娃娃；先最小场景测试，再观察 CharacterSystem 写回是否覆盖了动画/相机，防止两个写者。

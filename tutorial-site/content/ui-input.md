@@ -29,5 +29,22 @@ sources:
 本引擎没有用 ImGui 官方 GLFW/Vulkan 后端，而是自写输入/上传/渲染；这让视口与区域系统能定制，但也带来键位映射、Ctrl 状态、字符事件、捕获等坑。事件通常在回调中同步进入 handler；模态询问优先、指针捕获在 ImGuiSystem 侧抑制鼠标/字符、文本焦点才挡世界键盘。当前没有正式的输入录放/自动测试，全屏 UI/多平台/IME 也尚未完备。未来可做输入 trace、可测试路由表、DPI/IME 等；对照方案（官方后端、CPU/GPU 拾取、其他 UI 系统）见 COMPARE，未接在当前引擎。
 
 <!-- raw -->
+<figure class="diagram diagram-roadmap">
+  <div class="diagram-head"><span class="diagram-kicker">CHAPTER FLOW · 章导读</span><strong class="diagram-title">本章阅读流程：从“原始输入：GLFW 回调 → Engine”到“调试输入问题的工具与经验”</strong></div>
+  <div class="flow">
+  <a class="flow-step hot" href="ui-input-原始输入glfw-回调-engine.html"><b><span class="num">01</span>原始输入：GLFW 回调 → Engine</b><small>输入从 GLFW 事件到 Platform 回调，再到 Engine 的 handleMouseInput / handleKeyInput / handleScrollInput；本页解释唯一注…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="ui-input-自定义-imgui-后端.html"><b><span class="num">02</span>自定义 ImGui 后端</b><small>引擎没有使用 imgui_impl_glfw.cpp 或 imgui_impl_vulkan.cpp：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="ui-input-输入路由一串有顺序的门.html"><b><span class="num">03</span>输入路由：一串有顺序的门</b><small>handleMouseInput() 的核心判断：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="ui-input-拾取ctrl-左键优先问-gpu.html"><b><span class="num">04</span>拾取：Ctrl + 左键，优先问 GPU</b><small>当前的选择规则（handleMouseInput）：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="ui-input-imguizmo选择之后怎么动.html"><b><span class="num">05</span>ImGuizmo：选择之后怎么动</b><small>Gizmo 在同一 ImGui 帧内由 Engine 安装的 editor overlay 回调绘制，使用相机原始（GL 约定）的投影矩阵，而非渲染 shader 里翻转 Y 之后的投影：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="ui-input-编辑器区域系统面板的登记处.html"><b><span class="num">06</span>编辑器区域系统：面板的登记处</b><small>引擎使用 EditorAreaSystem（src/ui/editor_area_system.h）管理停靠布局，而不是在各面板里硬写位置。核心设计：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="ui-input-一张谁拿了鼠标的决策图.html"><b><span class="num">07</span>一张“谁拿了鼠标”的决策图</b><small>输入路由的优先级图：模态、指针捕获、ImGui 捕获、Gizmo 与拾取谁先拦下事件；本页同时解释鼠标、键盘、滚轮三个 handler 的实际差别。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="ui-input-调试输入问题的工具与经验.html"><b><span class="num">08</span>调试输入问题的工具与经验</b><small>SE_UI_INPUT_DEBUG=1：滚轮时打印 ImGui 命中窗口、鼠标位置、wantCaptureMouse、viewportHovered。先判断是“事件没到”还是“到了错误的窗口”。 …</small></a>
+  </div>
+  <figcaption><b>怎么读这张图：</b>每个圆角框都是可点击的小节页面，编号与本章目录一致；箭头是建议的先后阅读关系，不是运行时调用链，也不是说每一节都必须严格串行。从 GLFW 回调/ImGui 后端开始，沿鼠标、键盘、滚轮的顺序门控到拾取和 Gizmo，最后用决策图和调试入口收束。先读框里的摘要再决定是否跳读；如果某个概念还不熟，回到官方教程的对应章节补先修，不要只记名词。</figcaption>
+</figure>
+<!-- /raw -->
+
+<!-- raw -->
 <!-- chapter-sections -->
 <!-- /raw -->

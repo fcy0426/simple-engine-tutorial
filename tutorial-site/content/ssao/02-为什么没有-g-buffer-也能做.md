@@ -52,3 +52,9 @@ const float depthLinearize = rasterDepthOk ? 1.0f : 0.0f;
 
 - 为什么“没有 G-Buffer”会影响 SSAO 的输入而不只是性能？
 - 屏幕空间导数在什么面上最不可靠？
+
+## 回到代码：按这个顺序
+
+1. 在 `shaders/sw_modules/ssao/ssao.slang` 找深度采样、位置反投影与法线重建（dFdx/dFdy 或对应函数），确认用了哪一个深度源。
+2. 对照 `src/render/renderer_rendering.cpp` 传来的 depth set / `depthLinearize` 与 Ray Query 的线性深度输出；保证 Raster 与 RQ 不混用公式。
+3. 要加法线缓冲时，先改 Renderer 的目标/描述符与两个路径写入，再改 SSAO 输入；先在无 G-Buffer 的基线上测，别把“颜色变好”当作法线正确。

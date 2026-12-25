@@ -91,3 +91,9 @@ float4 PSMain(VSOutput input) : SV_TARGET
 
 - 自定义后端要替代官方后端负责哪三类工作？
 - 为什么“能画出 ImGui 窗口”并不能证明输入/裁剪/高 DPI 都对了？
+
+## 回到代码：按这个顺序
+
+1. 打开 `src/ui/imgui_system.cpp` 或 `renderer_ui` 的 ImGui 后端：看顶点/索引/字体纹理上传、descriptor 与 pipeline。
+2. 对照 `src/core/engine.cpp` 的 `ImGui_ImplGlfw_NewFrame`/`ImGui::NewFrame` 和渲染器 RenderUI，确认画布与 GLFW 事件双投递。
+3. 改 ImGui 版本/DPI/颜色时，先按现有后端最小替换纹理或顶点布局；用同屏文字/截图验证裁剪、缩放和输入焦点，不要同时改世界渲染。

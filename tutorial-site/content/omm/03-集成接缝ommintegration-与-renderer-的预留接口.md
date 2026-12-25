@@ -6,7 +6,7 @@ order: 3
 summary: Courses/omm_integration.* 是课程模块与引擎之间的薄封装，设计职责是：
 sources:
   - src/render/renderer_ray_query.cpp:395-421
-  - shaders/raytracing/ray_query.slang:19-19, 1005-1008, 1952-2431
+  - shaders/raytracing/ray_query.slang:19-19, 1020-1023, 1952-2431
 ---
 `Courses/omm_integration.*` 是课程模块与引擎之间的薄封装，设计职责是：
 
@@ -33,7 +33,7 @@ Renderer 侧已经预埋了对应的缝：
 
 shader 侧确实预留着一条 OMM 分支：`useOpacityMicromapShadows` 非 0 时把阴影射线 flags 从 `RAY_FLAG_FORCE_NON_OPAQUE` 换成强制 2-state 的 `0x0400`。但当前 CPU 不填这个字段，且没有给 ray query 声明 `SPV_KHR_opacity_micromap` 执行模式的构建步骤，所以默认运行不会走到这条路径：
 
-```slang title="shaders/raytracing/ray_query.slang（第 1005–1008 行，预留分支）"
+```slang title="shaders/raytracing/ray_query.slang（第 1020–1023 行，预留分支）"
     const uint kForceOpacityMicromap2State = 0x0400u;
     const uint shadowFlags = (ubo.useOpacityMicromapShadows != 0)
         ? (RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | kForceOpacityMicromap2State)
@@ -82,3 +82,9 @@ Get-ChildItem src -Recurse -File | Select-String -Pattern "useOpacityMicromapSha
 
 - 如果 provider 没注册，Render Query 的 BLAS 几何会带 micromap 的 pNext 吗？
 - 为什么 OmmIntegration 的创建时机要早于首次 BLAS？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/render/renderer_ray_query.cpp` 搜 `OmmIntegration`/`omm` 的创建、init/buildMicromaps 调用；确认当前是否只有头文件/实例字段而无调用。
+2. 在 `shaders/raytracing/ray_query.slang` 搜预留的 opt-in 分支（alpha 测试前的 probe），确认它与 `RayQueryProceed` 循环的关系。
+3. 接缝时按“何时 init → 纹理何时 ready → BLAS 哪次 build → 场景切换如何释放 → 失败如何回退”顺次加；先跑验证层确认 pNext/扩展链没有 struct 链错误。

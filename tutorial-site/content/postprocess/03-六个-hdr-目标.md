@@ -41,3 +41,9 @@ summary: PostProcessManager::init() 创建 6 个 R16G16B16A16_SFLOAT 目标（�
 
 - 为什么 SSAO/DOF 不能用同一个 HDR 目标交替写读？
 - 如果新增一个后处理 pass，你要改哪些目标数量和视图状态？
+
+## 回到代码：按这个顺序
+
+1. 在 `post_process_manager.h`/`.cpp` 找 `m_hdr[` 数组的创建，登记每个目标的格式、尺寸、image view 和用途。
+2. 在 `render()` 的每一步追踪谁写、谁读、何时把 sharpView 切换到新的目标；尤其注意 SSAO 的 blur 目标与 DOF 的输入/输出。
+3. 新效果需要目标时，先确认现有 array 是否够用、格式是否一致、生命周期是否跨帧；修改后跑验证层检查 layout/usage，并重新验证所有启用组合。

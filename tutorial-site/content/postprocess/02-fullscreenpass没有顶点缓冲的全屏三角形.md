@@ -51,3 +51,9 @@ float2 uv  = float2((vid == 2) ? 2.0 : 0.0,
 
 - 为什么三个顶点就能覆盖全屏？第四个角谁补上？
 - 如果全屏 UV 的 Y 翻转，哪些效果看起来仍正常、哪些会反？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/renderer/postprocess/` 或渲染器辅助代码搜 `FullscreenPass` 的 `create()`/`render()`，找到顶点生成与 pipeline layout。
+2. 打开相应全屏 shader（例如 `bright.slang`）：看 `SV_VertexID` 如何生成裁剪空间坐标和 UV，检查 Y 方向与所有 pass 的约定一致。
+3. 要新增一个 pass，按现有 FullscreenPass 的创建、描述符/输入、render 参数传入和输出目标顺序接；在 Renderer 的 render() 里加调用，并用单 pass 开关验证。

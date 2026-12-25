@@ -120,6 +120,22 @@ void main(uint3 dispatch_thread_id : SV_DispatchThreadID)
 - Ray Query：每帧用 `refitSkinnedBLAS()` 从同一个输出缓冲 refit BLAS；
 - 调试叠加层：直接以 `SV_VertexID` 读同一缓冲画骨点/热力图，不需要第二份数据。
 
+
+<!-- raw -->
+<figure class="diagram">
+  <div class="diagram-head"><span class="diagram-kicker">流程图 · SKINNING</span><strong class="diagram-title">从骨架姿态到 Raster 与 Ray Query 共用的一份顶点</strong></div>
+  <div class="flow">
+    <div class="flow-step hot"><b>glTF 骨架/权重</b><small>骨骼、逆绑定矩阵、蒙皮权重、morph</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step"><b>姿态图求值</b><small>AnimationComponent 把 clip 采样、混合成局部/全局姿态</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step"><b>蒙皮矩阵</b><small>由骨骼全局矩阵与 inverse bind 组合</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step cyan"><b>compute 蒙皮</b><small>顶点位置/法线等写回共享顶点缓冲</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step"><b>Raster 绘制</b><small>同一顶点缓冲直接进入图形管线</small></div><span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="flow-step green"><b>BLAS refit</b><small>同一变形结果更新 Ray Query 的几何</small></div>
+  </div>
+  <figcaption><b>怎么读：</b>右半部分分为两条消费路：光栅绘制和 BLAS refit 都读同一份蒙皮结果，所以“Ray Query 还能看到旧姿态”通常是 refit/更新链问题，不是蒙皮 shader 又算错一次。图中的姿态求值在 CPU，蒙皮在 GPU，两者之间要经过上传与 dispatch 同步；第 03、06 节分别展开。</figcaption>
+</figure>
+<!-- /raw -->
+
 ## 从官方教程走到这一页
 
 官方 [Compute skinning](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Skeletal_Compute_Skinning/03_compute_skinning.html) 与 [Shared vertex buffer](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Skeletal_Compute_Skinning/04_shared_vertex_buffer.html) 直接对应本页：dispatch 混合骨骼，再让图形与加速结构使用同一顶点结果。先修是 storage buffer、shader binding、compute 同步。
@@ -141,3 +157,9 @@ void main(uint3 dispatch_thread_id : SV_DispatchThreadID)
 
 - 为什么 Ray Query 使用 GPU 蒙皮后，必须更新加速结构引用？
 - 蒙皮 compute 的 dispatch 与光栅 draw 之间需要哪种同步？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/render/character_render.cpp` 搜 skinning compute 的 pipeline/dispatch，确认输入骨矩阵、输出/共享顶点缓冲与同步。
+2. 在 `src/render/renderer_ray_query.cpp` 搜 BLAS refit/重建的调用，确认它使用的顶点源与 Raster 相同。
+3. 出现“Ray Query 角色姿势慢一帧”时，先查 refit 时机和帧槽等待；改蒙皮后检查 Raster 与 RQ 的同帧截图，以及 `RenderFeatures` 的 skinning 开关。

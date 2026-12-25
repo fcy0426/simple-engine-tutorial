@@ -38,3 +38,9 @@ Debug 构建通过 `ENABLE_VALIDATION_LAYERS` 开启 `VK_LAYER_KHRONOS_validatio
 
 - 验证层说某图像布局不对时，为什么要先找第一个错误而不是最后一条？
 - 哪两种错误不能靠验证层发现，即使它没报错？
+
+## 回到代码：按这个顺序
+
+1. 在 `main.cpp` 搜 validation layer / debug utils 的启用条件，在 `engine.cpp` 找 debug messenger 注册。
+2. 在设置/构建里确认 validation layers 与同步验证开启，并读第一条 VUID 所需对象名/队列/地址；不要只搜最后一条 error。
+3. 若要修一个同步问题，先改变一个 barrier/layout 并复跑同场景；用 RenderDoc 或 sync validation 确认修复，不要通过禁用层来“修复”。

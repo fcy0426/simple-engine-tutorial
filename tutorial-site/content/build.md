@@ -49,5 +49,23 @@ sources:
 一个合适的方向是把关键环境检查、shader 产物校验和启动截图做成可选的验收入口；另一个是给依赖加版本清单和离线检查。但这些还没实现，先在本章学会自己确认每一步。请合上页面回答：你怎样证明运行读取的是最新 `.spv`？首次配置联网后，再次配置为什么可能离线？如果启动成功却没画面，你先查路径、验证层还是 shader 构建，依据是什么？
 
 <!-- raw -->
+<figure class="diagram diagram-roadmap">
+  <div class="diagram-head"><span class="diagram-kicker">CHAPTER FLOW · 章导读</span><strong class="diagram-title">本章阅读流程：从“先看结论”到“下一步”</strong></div>
+  <div class="flow">
+  <a class="flow-step hot" href="build-先看结论.html"><b><span class="num">01</span>先看结论</b><small>先跑通：从配置、构建到确认着色器真的编译，最快需要哪几步；本页给出最短成功路径、命令和两个最常见失败点。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="build-你需要装什么.html"><b><span class="num">02</span>你需要装什么</b><small>着色器源码全部是 shaders/*/.slang。CMake 用 slangc -target spirv -profile spirv_1_3 编译，把结果写回源码树的 shaders/ 目录…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="build-依赖是怎么被找到的.html"><b><span class="num">03</span>依赖是怎么被找到的</b><small>CMakeLists.txt 顶部把 CMake/ 加入 CMAKE_MODULE_PATH，每个 Find*.cmake 在系统里找不到包时，会退回从网络获取对应依赖。第一次配置通常需要网络；之…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="build-着色器编译链.html"><b><span class="num">04</span>着色器编译链</b><small>每个 shaders/*/.slang 被映射为构建目录中同相对路径的 .spv，然后复制回源码树。以 PBR 为例，源码路径与产物关系如下：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="build-可选的构建开关.html"><b><span class="num">05</span>可选的构建开关</b><small>例：关闭 OMM 模块：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="build-第一次运行.html"><b><span class="num">06</span>第一次运行</b><small>从仓库根目录、构建目录甚至直接双击 exe 都可以，因为 main.cpp 会自动寻找同时拥有 shaders/ 与 Assets/ 的祖先目录，并切换工作目录。但如果它找不到，所有相对路径都会失…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="build-启动后应该看到什么.html"><b><span class="num">07</span>启动后应该看到什么</b><small>启动日志不只是装饰。它们按子系统加前缀，例如 [Engine]、[Renderer]、[Scene]、[Material]、[AS]（加速结构）、[Script]、[Audio]；[OMM] 只有…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="build-常见故障对照.html"><b><span class="num">08</span>常见故障对照</b><small>Debug 构建开启 VK_LAYER_KHRONOS_validation。同步、布局、描述符相关的错误往往对应真实的竞态或状态错乱，不应简单忽略；但驱动/验证层版本差异也可能带来关于图像初始布…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="build-下一步.html"><b><span class="num">09</span>下一步</b><small>进入帧生命周期之前，先用这张检查表确认构建、依赖、着色器和第一次运行都已稳定。</small></a>
+  </div>
+  <figcaption><b>怎么读这张图：</b>每个圆角框都是可点击的小节页面，编号与本章目录一致；箭头是建议的先后阅读关系，不是运行时调用链，也不是说每一节都必须严格串行。从最短成功路径与依赖开始，依次认识 shader 产物、运行目录与启动日志，最后用故障表和验收检查收束。先读框里的摘要再决定是否跳读；如果某个概念还不熟，回到官方教程的对应章节补先修，不要只记名词。</figcaption>
+</figure>
+<!-- /raw -->
+
+<!-- raw -->
 <!-- chapter-sections -->
 <!-- /raw -->

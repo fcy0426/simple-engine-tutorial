@@ -67,3 +67,9 @@ summary: 当前角色控制器基于 Jolt 的 CharacterVirtual：
 
 - CharacterVirtual 为什么适合控制角色却不会自动推动道具？
 - 布娃娃与动画的切换需要哪些状态，缺哪一个会造成姿态跳变？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/character/character_system.cpp` 搜 `JoltPhysicsWorld`/CharacterVirtual 的创建、move、地面与 step，确认 `physicsStep` 的顺序。
+2. 在 `src/physics/jolt_world.cpp` 找角色形状、gravity/friction 参数与 ragdoll 的刚体；再查 `character_view.cpp` 的相机受影响点。
+3. 调角色碰撞/布娃娃先做最小场景与日志；修改时同步考虑 update 的先后，另开实验分支再比较，避免影响 CharacterSystem 对实体所有权的假设。

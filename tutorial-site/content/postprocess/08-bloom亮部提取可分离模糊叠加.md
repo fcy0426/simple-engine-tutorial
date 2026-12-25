@@ -75,3 +75,9 @@ float contribution = max(soft, l - threshold) / max(l, 1e-5);
 
 - 阈值 soft knee 的作用是避免哪种视觉硬边？
 - 为什么可分离高斯“可分离”能减少采样次数，但大半径仍贵？
+
+## 回到代码：按这个顺序
+
+1. 打开 `shaders/sw_modules/hdr_bloom/bright.slang`、`blur.slang` 与 `bloom_composite.slang`，分清亮部提取、可分离模糊与合成各自读写的目标。
+2. 在 `post_process_manager.cpp` 搜 Bloom 相关 pass 的创建/调用及 `bloomThreshold`/`bloomIterations`/`bloomSpread` 的传递，确认迭代与目标数量怎样对应。
+3. 调参用同一曝光和场景；如果改 mip 链/模糊算法，先记录现有高亮形状与耗时，再在 bloom pass 内部替换，不要把色调映射一起改掉。

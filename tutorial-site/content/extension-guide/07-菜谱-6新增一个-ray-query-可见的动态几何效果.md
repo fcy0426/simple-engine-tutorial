@@ -35,3 +35,9 @@ summary: 动态几何进入 Ray Query 需要“两条链 + 一个请求”：
 
 - “请求 rebuild TLAS”和“BLAS refit”做什么不同事情，哪个先？
 - 为什么只画一个在光栅中可见的新网格会让 Ray Query 继续看到旧位置？
+
+## 回到代码：按这个顺序
+
+1. 确定几何是静态还是每帧动；在 `src/render/renderer_ray_query.cpp` 找 TLAS instances、BLAS 重建/refit、geometryInfoBuffer 与 `customIndex` 的位置。
+2. 若每帧变形，按“CPU 写顶点 → BLAS refit/重建 → 更新 instance transform → 材质表 → 射线 shader”顺序接；在 `ray_query.slang` 的命中分支读对应字段。
+3. 用固定相机/帧号验证 Raster 与 Ray Query 的同一物体；检查旧实例残留、desc 表越界、同步与加载门控。不要只改 shader 就认为几何进入 TLAS。

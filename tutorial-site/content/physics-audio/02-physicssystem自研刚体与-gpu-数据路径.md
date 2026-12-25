@@ -7,7 +7,7 @@ summary: src/physics/physics_system.h 定义了一个抽象 RigidBody 接口，�
 sources:
   - src/physics/physics_system.h:44-154, 215-500
   - shaders/physics/physics.slang:21-30, 79-95, 130-177, 218-278, 358-740
-  - src/core/engine.cpp:4527-4534
+  - src/core/engine.cpp:4797-4804
 ---
 `src/physics/physics_system.h` 定义了一个抽象 `RigidBody` 接口，支持位置、旋转、缩放、质量、弹性、摩擦、力/冲量、线速度/角速度和运动学模式，以及碰撞形状枚举 Box / Sphere / Capsule / Mesh。`PhysicsSystem` 的职责是：
 
@@ -20,7 +20,7 @@ sources:
 
 Engine 在 `Update` 里用它处理旧有/全局刚体系统，调用带一个单调递增的 timeline 值；这使物理完成可以与渲染的 timeline semaphore 对齐，也方便后面的 GPU 物理路径同步。物理缓冲和实例数据的更新走 `MemoryPool`/映射内存，不存在每帧 `vkQueueWaitIdle`。
 
-```cpp title="src/core/engine.cpp（第 4527–4534 行：PhysicsSystem 更新）"
+```cpp title="src/core/engine.cpp（第 4797–4804 行：PhysicsSystem 更新）"
 	// Derive the next frame's base timeline value from the renderer's CURRENT timeline
 	// to avoid races where Render advanced farther than our "next" snapshot.
 	uint64_t currentTimeline = renderer ? renderer->GetCurrentTimelineValue() : 0;
@@ -167,3 +167,9 @@ void IntegrateCS(uint3 dispatchThreadID : SV_DispatchThreadID) {
 
 - PhysicsSystem 的 GPU-only 是什么含义？失败时会怎样？
 - 它和 CharacterSystem 的 Jolt 世界有自动同步吗？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/physics/physics_system.cpp` 搜 `PhysicsSystem::Update`、状态缓冲与 compute pipeline，找初始化/上传/步进/回读的入口。
+2. 打开 `shaders/compute` 中对应的刚体更新 shader，对照刚体结构、时间步以及写入的 transform 位置。
+3. 要加形状/约束时，按“CPU 结构 → SSBO → shader → transform 写回 → 渲染”的顺序；用最小 falling body 验证同帧/下一帧位置，别只改 shader 参数。

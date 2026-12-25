@@ -31,5 +31,23 @@ SimpleEngine 的 Ray Query 路径正是这样：**一个 8×8 线程组的 compu
 本引擎没有 SBT、硬件 any-hit、完整路径追踪或默认开启的时间降噪/ReSTIR；GI 只是一次漫反射弹射的可选实验（默认关闭，噪声/成本明显）。TAA 等还是实验/关闭状态。未来可做 OMM、更多降噪、自适应采样、Ray Query pipeline 对照，或把二次射线变可配置；这些都不属于当前默认功能。对照框里的各种 GI/降噪方案是通用背景。
 
 <!-- raw -->
+<figure class="diagram diagram-roadmap">
+  <div class="diagram-head"><span class="diagram-kicker">CHAPTER FLOW · 章导读</span><strong class="diagram-title">本章阅读流程：从“数据准备：BLAS、TLAS 与两张表”到“尚未完成或不稳定的部分”</strong></div>
+  <div class="flow">
+  <a class="flow-step hot" href="ray-query-数据准备blastlas-与两张表.html"><b><span class="num">01</span>数据准备：BLAS、TLAS 与两张表</b><small>Renderer::buildAccelerationStructures() 遍历当前实体，按 MeshComponent* 去重后为每个唯一网格建一个 BLAS：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="ray-query-材质表与统一纹理表.html"><b><span class="num">02</span>材质表与统一纹理表</b><small>Ray Query 不按实体绑定 descriptor set，而是使用：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="ray-query-主流程一个线程一个像素.html"><b><span class="num">03</span>主流程：一个线程一个像素</b><small>Ray Query shader 的入口（shaders/raytracing/ray_query.slang）：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="ray-query-traceray候选循环与-alpha-测试.html"><b><span class="num">04</span>traceRay：候选循环与 alpha 测试</b><small>traceRay() 是 shader 的“求交器”：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="ray-query-直接光阴影与二次射线.html"><b><span class="num">05</span>直接光、阴影与二次射线</b><small>主命中并非终点。shadeWithSecondaryRays() 大致做这些：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="ray-query-gi余弦收集与自发光三角形-nee.html"><b><span class="num">06</span>GI：余弦收集与自发光三角形 NEE</b><small>GI 在 traceRay() 之外执行，只有主命中且 giEnabled 时才进入：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="ray-query-性能旋钮与降级策略.html"><b><span class="num">07</span>性能旋钮与降级策略</b><small>RenderFeatures 里为 Ray Query 提供了一组运行时开关：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="ray-query-与-raster-的一致性检查.html"><b><span class="num">08</span>与 Raster 的一致性检查</b><small>这不是一张形式检查表，而是一套双路径回归顺序：固定输入、逐项改变、对照截图、定位差异属于共享层还是路径层，并留下可复查的证据。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="ray-query-尚未完成或不稳定的部分.html"><b><span class="num">09</span>尚未完成或不稳定的部分</b><small>TAA resolve：代码存在，但当前被 UBO 字段关闭。 体积/次表面/焦散：有 shader 分支与面板，但属于相对新的近似，视觉与性能都需针对场景调；不要当成已验证的物理正确效果。</small></a>
+  </div>
+  <figcaption><b>怎么读这张图：</b>每个圆角框都是可点击的小节页面，编号与本章目录一致；箭头是建议的先后阅读关系，不是运行时调用链，也不是说每一节都必须严格串行。输入（TLAS/BLAS、材质与纹理表）→ 主流程 → traceRay 候选循环 → 直接光/二次射线 → GI/NEE → 性能、一致性和未稳定项。先读框里的摘要再决定是否跳读；如果某个概念还不熟，回到官方教程的对应章节补先修，不要只记名词。</figcaption>
+</figure>
+<!-- /raw -->
+
+<!-- raw -->
 <!-- chapter-sections -->
 <!-- /raw -->

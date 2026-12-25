@@ -82,3 +82,9 @@ struct SsaoPushConstants
 
 - 哪几个参数是“世界单位”，哪几个是“无单位/强度”？
 - 为什么改 radius 只是扩大采样半球，并不构成自阴影？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/render/render_features.h` 找 ssao* 字段，在 `renderer_core.cpp` 的 `ApplyRenderFeatures()` 找它们写入 `PostProcessSettings` 的位置。
+2. 在 `post_process_manager.cpp` 的 `SsaoPush` 构造处对照 `shaders/sw_modules/ssao/ssao.slang` 的 `SsaoPushConstants`；数清 8 个 float、padding 与 mat4 的大小。
+3. 加参数时同时改 C++ push struct 与 Slang struct 并检查 128B；用 radius/bias 两个变量的一次实验确认是 GPU 读到了新值，不是 UI 单项。

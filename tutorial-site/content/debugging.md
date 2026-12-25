@@ -25,5 +25,23 @@ sources:
 先修是 Vulkan 验证层、帧槽/同步、图像布局和文件路径。当前工具的限制：没有完整 CPU/GPU 分段计时、自动截图基线比较、日志 schema、输入 trace、自动恢复 DeviceLost 或归档平台；GPU timestamp 只包后处理链。很多诊断是“人工 + 重跑”，不能把一次成功截图推广成所有场景。未来可以加 pass 级计时、固定场景基准、崩溃符号匹配和离线包。COMPARE 框中的其它工具/方法只是背景，不能当作已接的功能。
 
 <!-- raw -->
+<figure class="diagram diagram-roadmap">
+  <div class="diagram-head"><span class="diagram-kicker">CHAPTER FLOW · 章导读</span><strong class="diagram-title">本章阅读流程：从“第一层：日志与启动探针”到“一份可复用的排障清单”</strong></div>
+  <div class="flow">
+  <a class="flow-step hot" href="debugging-第一层日志与启动探针.html"><b><span class="num">01</span>第一层：日志与启动探针</b><small>引擎日志按子系统打前缀，第一次运行时应先看启动阶段：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="debugging-第二层vulkan-验证层与同步.html"><b><span class="num">02</span>第二层：Vulkan 验证层与同步</b><small>Debug 构建通过 ENABLE_VALIDATION_LAYERS 开启 VK_LAYER_KHRONOS_validation。同步校验（sync validation）只有在传 debug…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="debugging-第三层帧调试工具renderdoc-nsight-graphics.html"><b><span class="num">03</span>第三层：帧调试工具（RenderDoc / Nsight Graphics）</b><small>从 RenderDoc 官网 下载对应平台的版本，安装后使用 Launch Application 启动引擎（Working Directory 建议指向包含 shaders/ 与 Assets/…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="debugging-第四层确定性的截图对比.html"><b><span class="num">04</span>第四层：确定性的截图对比</b><small>SE_CAPTURE_FRAME=N 在第 N 次 Renderer::Render 调用时请求一次帧拷贝（1 起）。它把交换链图像复制到 host-visible buffer，等 GPU 完成…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="debugging-gpu-时间戳与性能面板.html"><b><span class="num">05</span>GPU 时间戳与性能面板</b><small>FPS 受垂直同步影响，不能代表 GPU 成本。引擎用 Vulkan timestamp query 围绕后处理链做计时：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="debugging-devicelost-与-aftermath.html"><b><span class="num">06</span>DeviceLost 与 Aftermath</b><small>当 GPU 端异常（TDR、越界访存、同步死锁等）发生时，驱动可能返回 VK_ERROR_DEVICE_LOST。此时：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="debugging-崩溃报告与日志基础设施.html"><b><span class="num">07</span>崩溃报告与日志基础设施</b><small>崩溃时先看三处证据：每次运行独立的 logs 日志、crashes 目录里的报告与转储，以及启用 Aftermath 时的 GPU dump；这一页说明它们如何产生、先读哪一个。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="debugging-目录与产物的-git-关系.html"><b><span class="num">08</span>目录与产物的 git 关系</b><small>logs、crashes、captures 等目录是运行时证据，不应当进入版本库；本页给出识别、忽略和保留必要样本的做法。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="debugging-一份可复用的排障清单.html"><b><span class="num">09</span>一份可复用的排障清单</b><small>把排障清单当成固定流程：先固定输入和证据，再按日志、验证层、截图、RenderDoc、性能、DeviceLost、双路径与存退顺序排查。</small></a>
+  </div>
+  <figcaption><b>怎么读这张图：</b>每个圆角框都是可点击的小节页面，编号与本章目录一致；箭头是建议的先后阅读关系，不是运行时调用链，也不是说每一节都必须严格串行。按诊断层级读：日志 → 验证层 → RenderDoc/Nsight → 截图 → GPU 时间戳 → DeviceLost → 崩溃报告 → git 产物 → 总清单。先读框里的摘要再决定是否跳读；如果某个概念还不熟，回到官方教程的对应章节补先修，不要只记名词。</figcaption>
+</figure>
+<!-- /raw -->
+
+<!-- raw -->
 <!-- chapter-sections -->
 <!-- /raw -->

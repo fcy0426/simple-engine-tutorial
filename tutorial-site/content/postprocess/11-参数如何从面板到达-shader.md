@@ -7,7 +7,7 @@ summary: 后处理参数要穿过 RenderFeatures、ApplyRenderFeatures()、PostP
 sources:
   - shaders/sw_modules/hdr_bloom/bright.slang:1-61
   - src/render/render_features.h:1-216
-  - src/render/renderer_core.cpp:518-542
+  - src/render/renderer_core.cpp:519-543
   - src/renderer/postprocess/post_process_manager.h:1-259
   - src/renderer/postprocess/post_process_manager.cpp:826-851
 ---
@@ -33,7 +33,7 @@ SSAO、DOF、exposure、tonemapOp 都遵循同一条路径。`RenderFeatures` �
 4. **Shader 消费**：`motion_blur.slang` 读取 UBO，用 prevViewProj/invViewProj 重建并重投影。
 5. **数据层分工**：`RenderFeatures` 是持久的用户意图；`PostProcessSettings` 是这一帧给 manager 的解析值；UBO/push 是 GPU 端实际布局；shader 只读最后一层。任一层的字段没接上，就会出现“UI 里在、但画面不变”。
 
-```cpp title="src/render/renderer_core.cpp（第 518–542 行：RenderFeatures → PostProcessSettings）"
+```cpp title="src/render/renderer_core.cpp（第 519–543 行：RenderFeatures → PostProcessSettings）"
 	{
 		auto &s = ppm->settings;
 		s.hdrBloomEnabled = renderFeatures.bloom;
@@ -94,3 +94,9 @@ SSAO、DOF、exposure、tonemapOp 都遵循同一条路径。`RenderFeatures` �
 
 - 为什么一个参数在 UI 里改得动还不够证明它已达到 shader？
 - 你可以指出哪一个字段没有经过 PostProcessSettings，而直接进入 UBO 吗？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/render/render_features.h` 选一个参数，在 `src/render/renderer_core.cpp` 的 `ApplyRenderFeatures()` 找它写入 `PostProcessSettings` 的语句。
+2. 在 `post_process_manager.cpp` 的对应 pass 里找该字段进 push/UBO 的位置，再到相应的 `shaders/sw_modules/...` shader 的 push 结构检查布局。
+3. 新参数至少改 RenderFeatures、UI、ApplyRenderFeatures、PostProcessSettings、pass 的 push/UBO 和 shader 结构；逐层加日志/截图定位，避免只改 UI 得到一个无效滑杆。

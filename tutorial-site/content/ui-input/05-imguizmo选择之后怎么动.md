@@ -54,3 +54,9 @@ Gizmo 显示期间，鼠标属于 Gizmo：`ImGuizmo::IsUsing()` 为真时相机�
 
 - 为什么 Gizmo 用的投影矩阵不能直接抄 shader 里的翻转矩阵？
 - Gizmo 修改实体矩阵后，为什么还要考虑物理/蒙皮/序列化的同步？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/core/engine.cpp` 搜 Gizmo 的 begin/use 与 matrix 操作；在编辑器/UI 面板代码里找操纵的实体选择与 transform 更新点。
+2. 找到把 ImGuizmo 的 result matrix 写回 `TransformComponent`（或对象）的语句；确认应用顺序在相机控制之前且当 `IsUsing` 时跳过。
+3. 改动后测试拖动、撤销/取消（如果已有）与切回自由相机；验证 Gizmo 命中优先于拾取，且不影响无选中对象时的普通点击。

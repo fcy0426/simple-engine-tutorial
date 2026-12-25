@@ -68,3 +68,9 @@ PBR 的管线有两个变体：
 
 - 为什么 16×16 tile 的保守测试可以用球/包围盒，但不能保证每个片元只拿到真正照到它的光？
 - 增加灯数时，你会先测 CPU 剔除、tile list 构建还是材质光照？
+
+## 回到代码：按这个顺序
+
+1. 打开 `shaders/compute/forward_plus_cull.slang` 的 16×16 tile 剔除，找 tile 索引、光源范围测试和 light list 写入；再看 `shaders/geometry/pbr.slang` 如何按 tile 读灯。
+2. 在 `src/render/renderer_rendering.cpp` 找 forward+ 的 dispatch、barrier 与绘制入口，确认剔除结果是给哪个缓冲/描述符用。
+3. 改 tile 大小或剔除规则时，同步检查 CPU 的尺寸/线程组假设；用同一相机记录每 tile 灯数、可见像素与画面对照。没有数据前不要改 cluster 或其他方案。

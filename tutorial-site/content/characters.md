@@ -32,5 +32,22 @@ sources:
 需要特别记住的边界：**程序化 IK/落脚/注视只有接口或被文档提到，当前主线没有注册实现**；物理用 Jolt 的 CharacterVirtual，布娃娃需状态切换，和自研 GPU PhysicsSystem 是两个世界；当前是线性蒙皮，不是 DQS；GPU 蒙皮的顶点缓冲要同时供光栅与 Ray Query 的 BLAS refit。未来可做程序化 IK、DQS、动画事件、播放图或资产热重载，但都要先处理姿态图/世界矩阵/碰撞和双路径同步。以上为展望；其它方法仅在 COMPARE 中作为通用背景。
 
 <!-- raw -->
+<figure class="diagram diagram-roadmap">
+  <div class="diagram-head"><span class="diagram-kicker">CHAPTER FLOW · 章导读</span><strong class="diagram-title">本章阅读流程：从“谁拥有角色”到“最小验证流程”</strong></div>
+  <div class="flow">
+  <a class="flow-step hot" href="characters-谁拥有角色.html"><b><span class="num">01</span>谁拥有角色</b><small>角色数据分成记录、系统与编辑器三层；本页说明谁拥有记录、谁能在帧边界改世界，以及一次 spawn/despawn 请求如何从面板走到实体生命周期。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="characters-从-gltf-到骨架蒙皮和形变数据.html"><b><span class="num">02</span>从 glTF 到骨架、蒙皮和形变数据</b><small>加载一个角色资产时，LoadGLTFModel() 与 build_skeleton_asset() 会产出：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="characters-姿态图一帧内的动画求值.html"><b><span class="num">03</span>姿态图：一帧内的动画求值</b><small>AnimationComponent 是角色实体上的组件。它维护一份由节点组成的姿态图，并按以下顺序求值：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="characters-动画状态由谁决定.html"><b><span class="num">04</span>动画状态由谁决定</b><small>引擎本身不再写死“蹲、趴、走”等玩法词。CharacterSystem::update() 把状态交给项目数据：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="characters-gpu计算蒙皮与共享顶点缓冲.html"><b><span class="num">05</span>GPU：计算蒙皮与共享顶点缓冲</b><small>CharacterRenderer 为每个可变形网格维护一组 GPU 资源：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="characters-物理charactervirtual-与布娃娃.html"><b><span class="num">06</span>物理：CharacterVirtual 与布娃娃</b><small>当前角色控制器基于 Jolt 的 CharacterVirtual：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="characters-设计文档与当前代码的差异.html"><b><span class="num">07</span>设计文档与当前代码的差异</b><small>docs/character_pipeline.md 参考官方 Advanced glTF 系列，写了 CCD / FABRIK / 足部贴合 / look-at / 物理倾斜等程序化层，并引用了…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="characters-最小验证流程.html"><b><span class="num">08</span>最小验证流程</b><small>启动 --scene=sponza，在 Character 面板加载 Assets/characters/Fox.glb 并 spawn； 观察角色是否出现、是否有动画；看日志中的 [Charac…</small></a>
+  </div>
+  <figcaption><b>怎么读这张图：</b>每个圆角框都是可点击的小节页面，编号与本章目录一致；箭头是建议的先后阅读关系，不是运行时调用链，也不是说每一节都必须严格串行。先定所有权，再读 glTF 骨架与动画数据、姿态图、状态决策、GPU 蒙皮、Jolt 物理、文档差异和最小验证。先读框里的摘要再决定是否跳读；如果某个概念还不熟，回到官方教程的对应章节补先修，不要只记名词。</figcaption>
+</figure>
+<!-- /raw -->
+
+<!-- raw -->
 <!-- chapter-sections -->
 <!-- /raw -->

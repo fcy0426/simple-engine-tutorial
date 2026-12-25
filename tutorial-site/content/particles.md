@@ -26,5 +26,22 @@ sources:
 本引擎的取舍：用 GPU compute + 固定池 + 数据 emitter 代替 CPU 粒子；billboard 没有体积阴影、没有真正软粒子、没有 GPU 排序；碰撞只是简单近似，不能用 Jolt 逐粒子。性能受 overdraw、预算、回读与图集层数限制，自动降级尚未实现。未来可做软粒子、GPU 排序、体素/深度碰撞、SoA 或压缩布局；这些还不是当前功能。COMPARE 框只讨论其它引擎的常见实现。
 
 <!-- raw -->
+<figure class="diagram diagram-roadmap">
+  <div class="diagram-head"><span class="diagram-kicker">CHAPTER FLOW · 章导读</span><strong class="diagram-title">本章阅读流程：从“一句话架构”到“如何添加一个新粒子效果”</strong></div>
+  <div class="flow">
+  <a class="flow-step hot" href="particles-一句话架构.html"><b><span class="num">01</span>一句话架构</b><small>粒子系统没有逐效果分支：一张数据表、一条 compute 更新、一份 billboard 绘制；本页先建立整条流水线的地图和阅读顺序。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="particles-数据驱动一个-emitter-由什么组成.html"><b><span class="num">02</span>数据驱动：一个 emitter 由什么组成</b><small>以 Assets/particles/snow.json 为例（节选）：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="particles-粒子池与数据布局.html"><b><span class="num">03</span>粒子池与数据布局</b><small>GPU 粒子池按 64 字节的 GpuParticle 紧凑存储（binding 0）：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="particles-生命周期力与碰撞.html"><b><span class="num">04</span>生命周期、力与碰撞</b><small>每个粒子槽位有稳定的 per-slot 哈希（hash11(index ... + seed)）。当寿命 &lt;= 0 时，它在发射盒内重生：位置、初速度、寿命、尺寸都由哈希选一个稳定随机值；同一个槽…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="particles-渲染一个顶点着色器六顶点片元.html"><b><span class="num">05</span>渲染：一个顶点着色器，六顶点片元</b><small>particle_billboard.vert.slang 用 SV_VertexID 生成四边形的两个三角形（6 个顶点），用 SV_InstanceID 索引粒子池：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="particles-从粒子到点光源质心的回读.html"><b><span class="num">06</span>从粒子到点光源：质心的回读</b><small>GPU 无法直接把浮点位置原子加到 CPU 光源，所以代码做了一次很克制的回读：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="particles-性能预算与已知边界.html"><b><span class="num">07</span>性能预算与已知边界</b><small>预算是固定的：每个 emitter 的 count 在加载时确定，池没有帧内动态分配；最大存活数由 rate × avgLife 推导并钳到容量。 距离 LOD：超过一半的 cullDistanc…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="particles-如何添加一个新粒子效果.html"><b><span class="num">08</span>如何添加一个新粒子效果</b><small>在 Assets/particles/ 增加 JSON（或通过面板保存现有 emitter）； 若沿用雪/火/烟的行为，不需要写新 shader；按需提供 PNG/KTX 图集； 若需要新的力场类…</small></a>
+  </div>
+  <figcaption><b>怎么读这张图：</b>每个圆角框都是可点击的小节页面，编号与本章目录一致；箭头是建议的先后阅读关系，不是运行时调用链，也不是说每一节都必须严格串行。数据驱动 emitter → GPU 粒子池 → 生命周期/力/碰撞 → 六顶点 billboard → 质心回读；最后是性能边界和新增效果。先读框里的摘要再决定是否跳读；如果某个概念还不熟，回到官方教程的对应章节补先修，不要只记名词。</figcaption>
+</figure>
+<!-- /raw -->
+
+<!-- raw -->
 <!-- chapter-sections -->
 <!-- /raw -->

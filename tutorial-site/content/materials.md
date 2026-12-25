@@ -27,5 +27,24 @@ sources:
 本引擎的材质是固定字段 + 若干 glTF/KHR 扩展 + 24 个可覆写参数，不是通用节点材质图。这样 UI 与两条 shader 可以共享语义，但新扩展往往需要修改结构、上传和两条 shader；Ray Query 的材质表/纹理表与 Raster 的 descriptor 集是两条不同的访问路线。阴影/直接光公式在本章前已经讲过，与本章的材质 BxDF 相互依赖。未来可加 LTC、多重散射、完整 DFG LUT、透明厚度校正、schema 驱动代码生成或更可靠的两路径验证。上述都是方向，不是已经接好的功能；文中所有 COMPARE 框是通用技术背景，不应当作本引擎的承诺。
 
 <!-- raw -->
+<figure class="diagram diagram-roadmap">
+  <div class="diagram-head"><span class="diagram-kicker">CHAPTER FLOW · 章导读</span><strong class="diagram-title">本章阅读流程：从“一句话架构”到“如果我要新增一个 PBR 参数”</strong></div>
+  <div class="flow">
+  <a class="flow-step hot" href="materials-一句话架构.html"><b><span class="num">01</span>一句话架构</b><small>用“一个材质参数”的主线看懂整章：资产/规范默认、场景覆写、GPU 上传与两条 shader 路径如何接在一起。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="materials-第一层material-里的资产数据.html"><b><span class="num">02</span>第一层：Material 里的资产数据</b><small>ProcessMaterials() 在 src/scene/model_loader.cpp 中把每个 tinygltf::Material 转换成一个 Material。解析遵循一个重要原则：…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="materials-第二层场景覆写.html"><b><span class="num">03</span>第二层：场景覆写</b><small>src/scene/pbr_overrides.h 中的 PbrMaterialOverrides 是按材质保存的一组“启用位 + vec4 值”。共 24 个可覆写参数，全部由 PbrParam…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="materials-从-cpu-到-gpu128-字节的艺术.html"><b><span class="num">04</span>从 CPU 到 GPU：128 字节的艺术</b><small>Vulkan 规范只保证 128 字节 push constant。MaterialProperties（C++）与 PushConstants（Slang）把这一块用满：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="materials-shader-侧数值如何变成颜色.html"><b><span class="num">05</span>Shader 侧：数值如何变成颜色</b><small>以 shaders/geometry/pbr.slang 为例（Ray Query 共用同一族公式）。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="materials-各向异性清漆与绒毛如何进入环境光.html"><b><span class="num">06</span>各向异性、清漆与绒毛如何进入环境光</b><small>直接光有灯和阴影，环境光没有“每个光源”可循环，因此扩展 lobe 在 IBL 里要单独处理：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="materials-透射玻璃与光栅光追的边界.html"><b><span class="num">07</span>透射、玻璃与光栅/光追的边界</b><small>transmissionFactor &gt; 0.2 的材质在光栅侧进入混合通道。混合只能“染色”已有画面，不能折射，所以 pbr.slang 增加了一段屏幕空间折射：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="materials-一个真实材质从面板修改到屏幕的时间线.html"><b><span class="num">08</span>一个真实材质从面板修改到屏幕的时间线</b><small>假设你在面板里把某个 Sponza 材质的 roughness 从 0.8 拖到 0.3：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="materials-尚未打通-需要核实的地方.html"><b><span class="num">09</span>尚未打通 / 需要核实的地方</b><small>源码和设计文档并不总一致，材质部分尤其明显。当前可以确认的边界：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="materials-如果我要新增一个-pbr-参数.html"><b><span class="num">10</span>如果我要新增一个 PBR 参数</b><small>在 PbrParam 枚举与 kPbrParams 表中登记（JSON 键、显示名、类型、范围）； 在 Material::AssetValue 中为它返回基准值； 决定它放 MaterialPr…</small></a>
+  </div>
+  <figcaption><b>怎么读这张图：</b>每个圆角框都是可点击的小节页面，编号与本章目录一致；箭头是建议的先后阅读关系，不是运行时调用链，也不是说每一节都必须严格串行。从资产默认值与场景覆写，到 GPU 常量与 shader 消费；再读扩展 lobe、玻璃边界与新增参数流程。先读框里的摘要再决定是否跳读；如果某个概念还不熟，回到官方教程的对应章节补先修，不要只记名词。</figcaption>
+</figure>
+<!-- /raw -->
+
+<!-- raw -->
 <!-- chapter-sections -->
 <!-- /raw -->

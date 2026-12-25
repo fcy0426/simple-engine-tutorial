@@ -61,3 +61,9 @@ sources:
 
 - 为什么按 chunk 建碰撞可以减少一次性构建成本，但会引入边界问题？
 - 地形高度调整后，如何确保碰撞数据与显示网格同步？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/world/terrain_import.h` 或 `src/physics/jolt_world.cpp` 搜 `AddStaticMesh` / terrain chunk，确认网格如何分割、三角形来源与 offset。
+2. 从 `terrain.json` 的 chunk 参数查到地形生成时的同一分区，确认视觉与碰撞用的是同一套坐标系/缩放。
+3. 改地形尺寸或 chunk 时先记录接缝/边界位置，重启后用角色走动验证；若视觉可见但踩空，优先查碰撞网格是否上传完成与 Jolt 静态体是否添加。

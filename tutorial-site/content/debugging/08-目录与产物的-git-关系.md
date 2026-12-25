@@ -57,3 +57,9 @@ out/
 
 - 如何区分“构建需要”的文件和“调试产生”的文件？
 - 为什么把整个 captures 文件夹提交会伤害后续维护？
+
+## 回到代码：按这个顺序
+
+1. 在仓库根 `.gitignore`、`tutorial-site/.gitignore` 与构建配置中找产物目录（build/_deps/spv/截图等）。
+2. 用 `git status --short` 验证一次构建/截图后哪些文件出现；将生成物和手写源的边界写清楚。
+3. 要提交的新文件只包含源/文档/需要分发的资产；如果改生成器/教程，分别跑 `cmake`/构建/`node tutorial-site/check.mjs`，不要用 git clean 回收还没备份的改动。

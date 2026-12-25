@@ -44,3 +44,9 @@ Ray Query 没有 any-hit shader。对于带 alpha 遮罩的植被、铁栅栏、
 
 - 为什么 alpha-masked 三角形会让“最近命中”变得复杂？
 - 为什么有 OMM 课程代码不等于本仓库已启用 OMM？
+
+## 回到代码：按这个顺序
+
+1. 在 `shaders/raytracing/ray_query.slang` 的候选循环里找 alpha 采样（材质/纹理、alphaMode、alphaCutoff 的用法），确认每候选的代价来自哪一步。
+2. 在 `src/render/renderer_ray_query.cpp` 看有多少 alpha-masked 网格会进 TLAS，确认是否把透明/镂空物体全量加入。
+3. 做性能/画质基线：记录这类几何的候选数、采样数和耗时，再比较 OMM 的设计目标；在未接线时不要直接从设计文档推断已改善。

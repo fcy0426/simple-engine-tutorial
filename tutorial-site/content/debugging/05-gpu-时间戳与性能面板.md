@@ -60,3 +60,9 @@ BeginPostChainTimer(commandBuffers[currentFrame]); // 写 timestamp
 
 - 为什么 GPU 时间低而 FPS 仍低，并不矛盾？
 - 你看到的 gpuTime 指的是整帧、渲染还是后处理？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/render/renderer_rendering.cpp` 与 `renderer_core.cpp` 搜 timestamp query pool 的 begin/end 和读取；在 UI 中找性能面板。
+2. 看它是 CPU 帧时间还是每 pass GPU 时间，确认有没有等待 GPU 造成的偏置；用固定场景和同一模式采集。
+3. 若读数异常，先确认加载/纹理上传是否结束、时间单位与帧号；要加新计时，沿现有“写入 timestamp → resolve/readback → UI”链路接，不要阻塞重置全屏计时。

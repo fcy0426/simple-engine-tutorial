@@ -138,3 +138,9 @@ void CalculateAngles(float3 sourceDir, float3 listenerForward, float3 listenerUp
 
 - OpenAL 的播放线程、Vulkan 的 HRTF compute 与相机更新之间，哪些是异步/可能延迟的？
 - 为什么“有 HRTF shader”不等于已经在所有音源上生效？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/audio/audio_system.cpp` 搜 `AudioSystem::Update`、更新 listener 与音源位置、流式缓冲逻辑。
+2. 在 `src/render/renderer_compute.cpp` 或音频 compute shader 搜 HRTF 的资源/dispatch 与 `SetHRTFCPUOnly`；确认当前实际走的是哪条。
+3. 改音频先固定场景和监听者位置，检查音频线程/主线程的所有权与延迟；用日志看音源是否被门控（加载中）。没有 RT 时回退路径也要测。

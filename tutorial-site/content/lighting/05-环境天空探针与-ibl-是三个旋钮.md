@@ -123,3 +123,9 @@ HDR 探针自己的 mip 链来自盒式滤波，不能直接当“按粗糙度�
 
 - 天空显示、探针贴图和 IBL 开关，三者分别影响哪个阶段的像素颜色？
 - 为什么改了 HDR 文件后不能假定材质立刻看到新环境？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/render/scene_environment.h` 与 `scene_environment_io.h` 找环境 kind/HDRFile、sky preset 字段，在 `renderer_core.cpp` 的 `ApplyEnvironment()` 找它们如何派生出环境状态。
+2. 在 `src/render/renderer_resources.cpp` 搜 `iblCubeAllocation`/mip 生成，确认预过滤立方图何时建好；在 `shaders/geometry/pbr.slang` 找环境采样。
+3. 改变 IBL 时保持 `environmentMap` 等派生字段只由环境设置写；分别验证天空显示、探针与 IBL 开关，不把三个旋钮混成一个测试。

@@ -115,3 +115,9 @@ FXAA 在每个像素上读取 3×3 邻域的 luma：
 
 - FXAA 为什么属于后处理，而 MSAA 不是？
 - 为什么“代码里有 TAA”不能说明这个引擎已经启用了 TAA？
+
+## 回到代码：按这个顺序
+
+1. 在 `shaders/sw_modules/hdr_bloom/bloom_composite.slang` 找最终 PSMain 与 FXAA 分支，确认 tone mapping、曝光和边缘混合的先后。
+2. 在 `post_process_manager.cpp` 搜 `tonemapOp` 等设置与 composite pipeline 的绑定；确认当前实际读的是哪个 composite shader、是否启用了 FXAA。
+3. 若要换 tonemap/AA，先固定一张 HDR 场景和曝光，再只改 composite；TAA 若未启用，不要用它的代码存在来宣称已生效。改完重新检查 sRGB 输出和细线的表现。

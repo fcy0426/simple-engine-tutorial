@@ -101,3 +101,9 @@ void PostProcessManager::createPipelines()
 
 - 新增后处理 pass 的输入/输出目标由谁拥有？什么时候必须转 layout？
 - 参数从哪里到 shader，哪一层最容易漏？
+
+## 回到代码：按这个顺序
+
+1. 参考 `post_process_manager.cpp` 的一个现有 pass：`FullscreenPass` 创建、描述符/输入绑定、pipeline layout 与 `render()` 的目标。
+2. 新建 shader（拷贝现有 shader 的 entry/UV 约定）、在 PostProcessManager 建 pipeline，在下标/目标分配中给读写目的地；把调用放到正确的链位置。
+3. 按“单 pass 开关 → 独立截图 → 与前置/后续组合 → Raster/RQ 都验证”的顺序测试，并确认 barrier/layout 与内存预算。

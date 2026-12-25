@@ -50,3 +50,9 @@ summary: 从 RenderDoc 官网 下载对应平台的版本，安装后使用 Laun
 
 - 在 RenderDoc 里，怎样定位到 PBR shader 的 descriptor 绑定和实际纹理？
 - 什么情况适合用 Nsight 的性能分析，而不是先看 RenderDoc？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/render/renderdoc_debug_system.h` 与相关代码找 RenderDoc 的上报/捕获入口，确认是否只在 Debug 构建启用。
+2. 启动后抓一个具体帧，查看本页列的 pipeline/descriptor/资源状态，与 `engine.cpp`/`renderer_rendering.cpp` 的调用点对齐。
+3. 调试一个 draw 时：先确定 scene/pass → pipeline → descriptor set → buffer/image 的期望，再看实际。修复后用同样帧号/相机抓一张对照，确认不是只救了一个 draw。

@@ -67,3 +67,9 @@ static_assert(sizeof(MaterialProperties) == 128);
 
 - 为什么标准 PBR 字段和扩展字段的路径不同？
 - 如果新增一个 float，需要同时改哪两边结构才能不出现错位？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/render/renderer.h`（或相关头）找 `MaterialProperties`、`PushConstants` 的字段布局，以及配套的 `static_assert`。
+2. 在 `renderer_rendering.cpp` 搜这两个结构的上传、（可选）逐实体 UBO 的写入和描述符绑定；对照 `shaders/geometry/pbr.slang` 的 `PushConstants`。
+3. 要加一个字段：先算字节偏移与 128B 预算，再同时改 C++/Slang 并编译验证对齐；超过预算时按 `ensureEntityMaterialCache` 的扩展槽路径走，而不是硬塞。

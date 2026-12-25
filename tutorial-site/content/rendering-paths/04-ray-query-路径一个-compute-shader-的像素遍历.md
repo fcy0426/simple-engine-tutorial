@@ -50,3 +50,9 @@ Ray Query 不是传统意义上的“光追管线”（没有 ray generation / m
 
 - 为什么 alpha 测试在 Ray Query 里比在光栅化里更贵？
 - 若要加 ray generation pipeline，哪些现有数据（TLAS、材质表）还可以复用，哪些要重写？
+
+## 回到代码：按这个顺序
+
+1. 打开 `shaders/raytracing/ray_query.slang` 的 `main`：找 `sceneRect` 映射、主射线构造、输出颜色/线性深度写入。
+2. 在 `src/render/renderer_ray_query.cpp` 找 descriptor 绑定、dispatch 维度与 workgroup；在 `renderer_rendering.cpp` 搜 `rayQueryPipeline` 找到它何时被调用。
+3. 做一次最小验证：固定相机抓一张 Raster 与一张 Ray Query 截图，读回 `outputImage`/深度是否能对应；改动先从小范围（射线方向或一个 pixel loop 条件）开始。

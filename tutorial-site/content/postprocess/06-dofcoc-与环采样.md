@@ -81,6 +81,33 @@ float computeCoC(float depth, float focus, float range) {
 - 把 `bokehRadius` 从 2 调到 8，观察同一 CoC 下的采样半径与成本；它直接乘在每个样本的像素偏移上。
 - 分别切换 Raster / Ray Query，确认同一深度值没有被二次线性化；如果 Ray Query 画面“整体失焦”，优先检查 `linearize` 与深度来源。
 
+
+<!-- raw -->
+<figure class="diagram">
+  <div class="diagram-head"><span class="diagram-kicker">数学原理图 · CoC</span><strong class="diagram-title">DOF：CoC 如何随深度变化</strong></div>
+  <svg class="diagram-svg" viewBox="0 0 800 400" role="img" aria-label="DOF 的 CoC 随深度变化曲线">
+<title>DOF：CoC 随深度的分段线性曲线</title>
+<line x1="80" y1="310" x2="760" y2="310" stroke="var(--border-strong)" stroke-width="2"/>
+<line x1="80" y1="80" x2="80" y2="330" stroke="var(--border-strong)" stroke-width="2"/>
+<line x1="80" y1="210" x2="760" y2="210" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3 6"/>
+<line x1="80" y1="110" x2="760" y2="110" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 8"/>
+<line x1="80" y1="310" x2="760" y2="310" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 8"/>
+<polyline points="80,290 263,210 491,110 760,110" fill="none" stroke="var(--accent-2)" stroke-width="3"/>
+<line x1="263" y1="210" x2="263" y2="310" stroke="var(--accent-warm)" stroke-width="1.5" stroke-dasharray="4 5"/>
+<text x="270" y="334" fill="var(--accent-warm)" font-size="13">focusDistance f</text>
+<text x="90" y="104" fill="var(--muted)" font-size="13">+1（clamp）</text>
+<text x="90" y="207" fill="var(--muted)" font-size="13">0</text>
+<text x="90" y="317" fill="var(--muted)" font-size="13">−1（clamp）</text>
+<text x="55" y="215" fill="var(--text-2)" font-size="13">CoC</text>
+<text x="600" y="337" fill="var(--text-2)" font-size="13">线性深度 d →</text>
+<text x="290" y="65" fill="var(--text-2)" font-size="13" font-family="Consolas,monospace">CoC = clamp((d − f) / max(r, 0.001), −1, 1)</text>
+<text x="472" y="268" fill="var(--muted)" font-size="13">负：焦点前   正：焦点后</text>
+<text x="472" y="288" fill="var(--muted)" font-size="12">这张示例曲线取 f=20、r=25；过限后平台是 clamp</text>
+</svg>
+  <figcaption><b>怎么读：</b>横轴是线性视空间深度 d，纵轴是 <b>CoC</b>（焦距/焦点前后用有符号数表示）。曲线在 d=f 处穿过 0：焦点前为负、焦点后为正，超出 ±1 后 clamp。示例取 f=20、r=25，所以 d=0 时约 −0.8，d=45 以后为 +1。DOF 环形采样用 <b>abs(CoC)</b> 乘 bokehRadius 决定半径，同时用中心/样本的 CoC 调整权重；图的平台不是“无限模糊”，最大半径仍受 bokehRadius 和 16 个样本限制。</figcaption>
+</figure>
+<!-- /raw -->
+
 ## 从官方教程走到这一页
 
 官方 [Depth buffering](https://docs.vulkan.org/tutorial/latest/07_Depth_buffering.html)、[Multisampling](https://docs.vulkan.org/tutorial/latest/10_Multisampling.html) 与 [Combined image sampler](https://docs.vulkan.org/tutorial/latest/06_Texture_mapping/02_Combined_image_sampler.html) 提供深度/采样基础。本页实现的是 gather DOF（从中心向外环采样），不是真实镜头散射。
@@ -102,3 +129,9 @@ float computeCoC(float depth, float focus, float range) {
 
 - CoC 正负分别代表焦点前还是后？为什么权重同时看中心与样本的 CoC？
 - Gather DOF 为什么会对边缘过渡产生 halo，而不是真实镜头散景？
+
+## 回到代码：按这个顺序
+
+1. 打开 `shaders/sw_modules/dof/dof.slang`，按 PSMain 读：depth 来源与 linearize → computeCoC → 16 个环形样本 → 权重与最终混合。
+2. 在 `post_process_manager.cpp` 搜 `DofPush`/`focusDistance`/`bokehRadius`，确认设置如何进 push constant，深度图从哪来。
+3. 调参先从 `RenderFeatures` 的 focusDistance/focusRange/bokehRadius 改起，一次只改一个；同时对比 Raster/RQ，确认线性深度没被二次 linearize。

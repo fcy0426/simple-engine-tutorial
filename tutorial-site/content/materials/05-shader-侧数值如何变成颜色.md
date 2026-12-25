@@ -240,6 +240,33 @@ height 绑定启用且 `matUvRot2.z > 0` 时，在采样 base/normal/MR 之前�
 > [!NOTE] 实验看什么
 > 当 roughness 从 0.04 增加到 1，半高宽急剧变宽、峰值下降。这就是“粗糙表面高光散开”的数学本体。引擎在直接光、清漆、各向异性波瓣里使用不同参数的同族 GGX；IBL 则把粗糙度映射到预过滤立方图的 mip。
 
+
+<!-- raw -->
+<figure class="diagram">
+  <div class="diagram-head"><span class="diagram-kicker">数学原理图 · BRDF</span><strong class="diagram-title">GGX：视线、光线与半程向量</strong></div>
+  <svg class="diagram-svg" viewBox="0 0 800 440" role="img" aria-label="GGX 半程向量与微表面几何关系图">
+<title>GGX 半程向量与粗糙度波瓣</title>
+<defs><marker id="ggxArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="var(--accent-2)"/></marker></defs>
+<line x1="60" y1="320" x2="740" y2="320" stroke="var(--border-strong)" stroke-width="2"/>
+<path d="M270 320 Q380 180 490 320 Z" fill="var(--accent-warm)" fill-opacity="0.15" stroke="var(--accent-warm)" stroke-width="1.5" stroke-dasharray="4 4"/>
+<line x1="380" y1="320" x2="380" y2="75" stroke="var(--accent-2)" stroke-width="2.5" marker-end="url(#ggxArrow)"/>
+<line x1="380" y1="320" x2="227" y2="137" stroke="var(--accent-2)" stroke-width="2" marker-end="url(#ggxArrow)"/>
+<line x1="380" y1="320" x2="555" y2="146" stroke="var(--accent-2)" stroke-width="2" marker-end="url(#ggxArrow)"/>
+<line x1="380" y1="320" x2="439" y2="102" stroke="var(--purple)" stroke-width="2" marker-end="url(#ggxArrow)"/>
+<circle cx="380" cy="320" r="4.5" fill="var(--text)"/>
+<text x="393" y="92" fill="var(--text)" font-size="16" font-weight="700">N</text>
+<text x="197" y="132" fill="var(--text)" font-size="16" font-weight="700">V</text>
+<text x="568" y="142" fill="var(--text)" font-size="16" font-weight="700">L</text>
+<text x="452" y="103" fill="var(--purple)" font-size="16" font-weight="700">H</text>
+<text x="564" y="238" fill="var(--muted)" font-size="13">D_GGX 波瓣（粗/细由 roughness 控制）</text>
+<text x="62" y="365" fill="var(--text-2)" font-size="15" font-family="Consolas,monospace">H = normalize(V + L)</text>
+<text x="62" y="392" fill="var(--text-2)" font-size="15" font-family="Consolas,monospace">D = α² / [π((N·H)²(α²−1)+1)²]</text>
+<text x="62" y="419" fill="var(--text-2)" font-size="15" font-family="Consolas,monospace">F = F0 + (1−F0)(1−V·H)⁵</text>
+</svg>
+  <figcaption><b>怎么读：</b>这是 GGX 微表面模型的一半几何关系。紫色 <b>H</b> 是视线与光线的半程向量：法线分布 <b>D</b> 用 <b>N·H</b>，Fresnel <b>F</b> 用 <b>V·H</b>；<b>N·L</b> 仍决定光是否照到表面。橙色轮廓是粗糙度改变后的高光波瓣——粗糙度同时影响直接光波瓣和 IBL 的预过滤 mip，不是单纯“把高光颜色弄糊”。本引擎的 pbr.slang / pbr_utils.slang 会把 D、G、F、NdotL 与阴影相乘后再累加到 HDR。公式是针对本图的教学写法，具体代码以源码坐标为准。</figcaption>
+</figure>
+<!-- /raw -->
+
 ## 从官方教程走到这一页
 
 官方 [PBR Rendering](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Loading_Models/05_pbr_rendering.html) 与 [Lighting Models](https://docs.vulkan.org/tutorial/latest/Building_a_Simple_Engine/Lighting_Materials/02_lighting_models.html) 已经介绍 BRDF 直觉；本页是沿 `pbr.slang` 走采样→F0→法线→POM→GGX 多 lobe 的阅读。先修：法线/切线空间、金属度-粗糙度工作流、Fresnel 与 NDF。
@@ -261,3 +288,9 @@ height 绑定启用且 `matUvRot2.z > 0` 时，在采样 base/normal/MR 之前�
 
 - 金属为什么没有明显 diffuse？F0 在这里由什么决定？
 - 为什么粗糙度不仅决定“颜色”，还会决定环境探针采样和 mip？
+
+## 回到代码：按这个顺序
+
+1. 从 `shaders/geometry/pbr.slang` 的材质读取开始，跟到 baseColor、metallic/roughness、normal、F0 的处理；重点找 `DistributionGGX`、`GeometrySmith`、`FresnelSchlick`。
+2. 在 `shaders/common/pbr_utils.slang` 查这些 helper 与 IBL 近似，确定哪些是共享代码、哪些是 Raster 独有的调用。
+3. 修改前用固定灯光/材质抓基线；改完检查相同材质在 Ray Query 路径是否也变化。若只想改 Raster，明确在 UI 或文档标成单路径能力。

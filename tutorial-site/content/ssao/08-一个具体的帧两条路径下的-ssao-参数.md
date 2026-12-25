@@ -57,3 +57,9 @@ sources:
 
 - 为什么 SSAO 和 DOF 的目标不能共享？共享后哪个效果会消失？
 - 在这一帧的链上，sharpView 在 SSAO 前后分别指向什么？
+
+## 回到代码：按这个顺序
+
+1. 在 `post_process_manager.cpp` 的 `render()` 首帧/每帧分支里，追踪 texelSize、radiusWorld、bias、near/far、invProj、linearize 的取值。
+2. 用 `renderer_rendering.cpp` 的 Raster 深度与 Ray Query 的线性深度输出，重走同一条 SSAO → blur → DOF 目标链，核对两者共用/不共用的数据。
+3. 复跑一次本页的具体帧：记下渲染模式、当前帧深度源和参数；随后只改一个参数，比较“只开 SSAO”与“SSAO+DOF”的画面。不要把某一组数字当成跨 GPU 常量。

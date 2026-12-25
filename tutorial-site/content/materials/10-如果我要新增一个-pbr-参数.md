@@ -41,3 +41,9 @@ sources:
 
 - 为什么只改 shader 结构体、不改 C++ 结构体会导致数值全错？
 - 写出你会用来验证“新增参数在两边都生效”的最小场景与两个画面。
+
+## 回到代码：按这个顺序
+
+1. 先在 `src/scene/pbr_overrides.h` 的 `PbrParam` 枚举与 `kPbrParams` 表登记字段（JSON 名、类型、范围），再到材质结构和 `AssetValue` 给默认值。
+2. 决定它放 `MaterialProperties` 还是逐实体 UBO 扩展槽；同步改 C++ 与 `shaders/geometry/pbr.slang` 的常量结构，加 `static_assert` 检查大小/偏移。
+3. 按顺序接上传：`ensureEntityMaterialCache`（Raster）→ `RefreshRayQueryMaterials`（Ray Query）→ Shader 消费 → UI/序列化；最后用默认值、小覆写、两条路径截图各验一次。

@@ -62,3 +62,9 @@ Ray Query 的 GI 默认关闭并非“没有实现”，而是因为一帧的漫
 
 - 打开 GI 和 SSAO 后，暗部为什么可能比只开 GI 更黑？
 - 如果只能保留一个，你会按什么场景和预算选择？
+
+## 回到代码：按这个顺序
+
+1. 在 `RenderFeatures` 找 `giEnabled`、giSamples/giStrength 等默认值；在 `shaders/raytracing/ray_query.slang` 找 GI 的消费与降噪路径。
+2. 在 `post_process_manager.cpp` 确认 SSAO 与 GI 是独立阶段：GI 不是通过 SSAO 通道写回，SSAO 仍是整幅 HDR 的乘子。
+3. 同场景做三步对照：SSAO only、GI only（必要时打开）、两者同时；若暗部过黑，先调低 `ssaoIntensity` 或关 SSAO，再检查 GI 采样/降噪，而不是把物理遮蔽当一个 Bool。

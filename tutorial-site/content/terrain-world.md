@@ -30,5 +30,21 @@ sources:
 当前边界：固定 resolution 的规则网格、静态碰撞 chunk；没有 LOD/流式/分层 splat 材质/可变形地形，地形细分管线没有接入绘制，3DGS/OpenXR 等实验模块也不在主线。未来可以加流式、LOD、GPU 位移、KTX2/PNG 解码、自动验收；这些只是计划。COMPARE 框中的开放世界方案是其它技术背景，未在本引擎实现。
 
 <!-- raw -->
+<figure class="diagram diagram-roadmap">
+  <div class="diagram-head"><span class="diagram-kicker">CHAPTER FLOW · 章导读</span><strong class="diagram-title">本章阅读流程：从“地形当前是什么状态”到“下一步”</strong></div>
+  <div class="flow">
+  <a class="flow-step hot" href="terrain-world-地形当前是什么状态.html"><b><span class="num">01</span>地形当前是什么状态</b><small>地形不是自动加载资源：它从 Terrain 面板按高度图导入，生成 glTF 网格与 Jolt 碰撞；本页区分手动导入、无头探针与 SE_TERRAIN_AUTO 自动路径。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="terrain-world-高度图解码.html"><b><span class="num">02</span>高度图解码</b><small>LoadHeightField 只接受 KTX1 R16/R8 与裸 16 位高度图；本页按源码拆开签名识别、尺寸校验、归一化与错误路径，并标出面板文件类型与解码器之间的已知差异。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="terrain-world-生成地形网格.html"><b><span class="num">03</span>生成地形网格</b><small>WriteTerrainGLTF(field, grid, world_size, height, out_path) 把高度场重采样到 grid × grid 个顶点（面板默认 257×257，…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="terrain-world-碰撞按-chunk-的-jolt-静态网格.html"><b><span class="num">04</span>碰撞：按 chunk 的 Jolt 静态网格</b><small>WriteTerrainCollision(field, world_size, chunks, path) 把高度场写出为一个二进制高度网格描述（默认 chunks = 8，即 8×8 = 64…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="terrain-world-还没做的开放世界部分.html"><b><span class="num">05</span>还没做的开放世界部分</b><small>docs/backlog.md（2026-12-01 的状态）把当前阶段标为 P2 地形，已完成/进行中的是：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="terrain-world-其它可选与实验模块.html"><b><span class="num">06</span>其它可选与实验模块</b><small>这一节列出的模块都不属于默认主线：3DGS 有实现但没有调用入口，地形细分管线没有接入绘制，OpenXR 默认编译关闭，RenderGraph / 旧 sw_* Pass 也不驱动主帧。请按扩展项…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="terrain-world-下一步.html"><b><span class="num">07</span>下一步</b><small>走之前确认地形哪些已经实现、哪些还只是计划；再用几条无头命令复查导入、网格与碰撞，最后带着这张边界表进入调试章节。</small></a>
+  </div>
+  <figcaption><b>怎么读这张图：</b>每个圆角框都是可点击的小节页面，编号与本章目录一致；箭头是建议的先后阅读关系，不是运行时调用链，也不是说每一节都必须严格串行。先看地形的当前状态与高度图解码，再读网格生成、chunk 碰撞、尚未完成的开放世界与其它可选模块。先读框里的摘要再决定是否跳读；如果某个概念还不熟，回到官方教程的对应章节补先修，不要只记名词。</figcaption>
+</figure>
+<!-- /raw -->
+
+<!-- raw -->
 <!-- chapter-sections -->
 <!-- /raw -->

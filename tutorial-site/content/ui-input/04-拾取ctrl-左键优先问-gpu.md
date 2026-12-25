@@ -95,3 +95,9 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 
 - 为什么选择拾取用 GPU ray query 时还要查“结果是否过期”？
 - Ctrl+左键与普通左键属于同一路径吗？谁先拦截？
+
+## 回到代码：按这个顺序
+
+1. 在 `src/core/engine.cpp` 或 `src/editor/asset_pick.h` 搜 Ctrl + 左键的拾取分支，确认先问 GPU 的入口与 CPU fallback。
+2. 在 `src/render/renderer_ray_query.cpp` 或 `renderer_rendering.cpp` 找 GPU 拾取结果读回（像素/ID/坐标）与其同步，以及它如何与 Gizmo 占用互斥。
+3. 添加选择类型时，沿“输入判定 → GPU 查询/buffer → CPU 对象映射 → UI/选中态”顺序；检查同一屏中 Ray Query 模式/TLAS 失效或 Raster 不同 ID 的边界。

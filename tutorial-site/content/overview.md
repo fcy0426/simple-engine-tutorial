@@ -111,6 +111,23 @@ sources:
 读完整章后，应能判断：一个功能是默认主线、仅编译、已关闭，还是纯属介绍；“源码注释与设计文档不一致”时怎样选择证据；以及当别人说某个效果“可以用另一种方法做”时，怎样把它翻译成当前仓库里要改的数据、着色器与验证步骤。未来方向的清单仍是开放的——你可以从任何一节的 FUTURE 框里挑一个，先做最小实验，再决定它是否值得接入。
 
 <!-- raw -->
+<figure class="diagram diagram-roadmap">
+  <div class="diagram-head"><span class="diagram-kicker">CHAPTER FLOW · 章导读</span><strong class="diagram-title">本章阅读流程：从“它是什么”到“接下来”</strong></div>
+  <div class="flow">
+  <a class="flow-step hot" href="overview-它是什么.html"><b><span class="num">01</span>它是什么</b><small>SimpleEngine 是这份仓库里那个 CMake 目标的名字，也是一套以 Vulkan 1.3 为基座的实时渲染引擎。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="overview-与官方-siggraph-2026-课程的关系.html"><b><span class="num">02</span>与官方 SIGGRAPH 2026 课程的关系</b><small>官方课程 How to write a Vulkan application in 2026 是一份横向的现代 Vulkan 写法指南：它围绕 shader objects、dynamic ren…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="overview-它能表现什么.html"><b><span class="num">03</span>它能表现什么</b><small>下面把主线能直接触发的实现和可选扩展 / 未接线代码分开。判断标准不是“仓库里有没有这个文件”，而是：默认构建会不会编译到、主循环有没有调用、有没有能触发它的入口。每章与每个小节页面末尾的源码坐标…</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="overview-一次运行里到底有哪些东西.html"><b><span class="num">04</span>一次运行里到底有哪些东西</b><small>从 main.cpp 的 main() 进入后，程序先完成三件“与渲染无关但决定后面所有事情”的准备：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="overview-开始之前前置条件.html"><b><span class="num">05</span>开始之前：前置条件</b><small>你需要先学习下面这些课程与资料，再回头来学习本教程。不要求每一项都精通，但至少要达到“看到光栅化、PBR、描述符、帧调试器时知道它在做什么”的程度。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="overview-这些章节怎么读.html"><b><span class="num">06</span>这些章节怎么读</b><small>同一个教程可以按目标跳读：先读哪几章打底、按什么路线进入渲染/编辑器/角色/排障，以及页面之间如何导航。</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="overview-一条重要的诚实说明.html"><b><span class="num">07</span>一条重要的诚实说明</b><small>这个仓库变化很快，旧 README、设计文档和当前源码并不总是一致。比如：</small></a><span class="flow-arrow" aria-hidden="true">→</span>
+  <a class="flow-step" href="overview-接下来.html"><b><span class="num">08</span>接下来</b><small>读完导览后，从这里回到执行：按目标选择入口，用检查表完成构建与回归，并知道下一个页面该去哪里。</small></a>
+  </div>
+  <figcaption><b>怎么读这张图：</b>每个圆角框都是可点击的小节页面，编号与本章目录一致；箭头是建议的先后阅读关系，不是运行时调用链，也不是说每一节都必须严格串行。从“它是什么”一直走到“接下来”：先确认项目与官方课程的关系，再认能力、运行结构和阅读路线，最后对照诚实说明。先读框里的摘要再决定是否跳读；如果某个概念还不熟，回到官方教程的对应章节补先修，不要只记名词。</figcaption>
+</figure>
+<!-- /raw -->
+
+<!-- raw -->
 <!-- chapter-sections -->
 <!-- /raw -->
 
