@@ -19,7 +19,7 @@ sources:
   - src/render/renderer_compute.cpp:1-658
   - shaders/audio/hrtf.slang:1-262
   - src/core/engine.cpp:1594-1598, 4331-4331, 4527-4553, 4610-4663
-  - src/core/engine.cpp:4797-4804
+  - src/core/engine.cpp:4899-4906
 ---
 引擎里同时存在两个物理世界：一个自研的 PhysicsSystem，一个 CharacterSystem 持有的 Jolt 世界。它们各自负责什么、为什么不能互相“推”、角色的 CharacterVirtual 用什么形状、OpenAL 流式播放与 HRTF compute 如何工作，都在这一章。
 

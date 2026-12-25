@@ -8,7 +8,7 @@ level: 深入
 tags: [角色, 蒙皮, 动画, Jolt, 布娃娃]
 sources:
   - src/character/character_system.h:76-1159
-  - src/character/character_system.cpp:3104-3216, 4085-4160, 4948-6642, 6799-7360, 7500-7556, 7677-8636
+  - src/character/character_system.cpp:3104-3216, 4085-4160, 4948-6642, 6799-7360, 7500-7563, 7677-8636
   - src/character/character_document.h:1-176
   - src/character/character_view.h:1-390
   - src/scene/animation_component.h:1-366

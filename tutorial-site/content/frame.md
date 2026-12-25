@@ -7,7 +7,7 @@ summary: 沿着 Engine::Run → Update → Render 走一遍真实主循环。你
 level: 基础
 tags: [主循环, 帧边界, 线程]
 sources:
-  - src/core/engine.cpp:99-123, 1396-1543, 1773-1888, 3788-4701, 5163-5184, 5551-5562
+  - src/core/engine.cpp:99-123, 1396-1543, 1773-1888, 3788-4701, 5265-5286, 5551-5562
   - src/core/engine.h:1-1370
   - src/render/renderer_rendering.cpp:1822-1994, 2404-2408
   - src/render/renderer_core.cpp:152-157, 487-543
